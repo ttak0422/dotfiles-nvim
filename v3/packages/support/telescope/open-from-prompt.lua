@@ -100,13 +100,16 @@ function M.setup(telescope)
   local sessions = telescope.extensions.pterm
   local function close_session(buf, name)
     if type(name) ~= "string" then return end
-    if vim.fn.confirm("End pterm session '" .. name .. "' and its running process?", "&Yes\n&No", 2) ~= 1 then return end
+    if vim.fn.confirm("End only pterm session '" .. name .. "' and its running process?", "&Yes\n&No", 2) ~= 1 then return end
     if not vim.tbl_contains(pterm.list(), name) then
       vim.notify("pterm session no longer exists: " .. name, vim.log.levels.WARN)
       return
     end
-    actions.close(buf)
-    pterm.kill(name)
+    if type(pterm.kill_exact) ~= "function" then
+      vim.notify("This pterm version cannot end a single session safely", vim.log.levels.ERROR)
+      return
+    end
+    if pterm.kill_exact(name) then actions.close(buf) end
   end
 
   local open_sessions = M.with_mapping(sessions.sessions, open_session_from_prompt, close_session, function(opts)
