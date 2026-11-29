@@ -1,0 +1,84 @@
+diff --git a/lua/null-ls/helpers/cache.lua b/lua/null-ls/helpers/cache.lua
+index f0ac667..a63e139 100644
+--- a/lua/null-ls/helpers/cache.lua
++++ b/lua/null-ls/helpers/cache.lua
+@@ -37,53 +37,47 @@ M.by_bufnr = function(cb)
+     end
+ end
+
+---- creates a function that caches the output of an async callback, indexed by bufnr
+----@param cb function
+----@return fun(params: NullLsCacheParams, done: function): any
+-M.by_bufnr_async = function(cb)
+-    -- assign next available key, since we just want to avoid collisions
++local function async_cache(cb, get_index)
+     local key = next_key
+-    M.cache[key] = {}
+     next_key = next_key + 1
+
+     return function(params, done)
+-        local bufnr = params.bufnr
+-        -- if we haven't cached a value yet, get it from cb
+-        if M.cache[key][bufnr] == nil then
+-            -- make sure we always store a value so we know we've already called cb
++        local index = get_index(params)
++        -- Registered resolvers outlive a reset. Bind this request to the current
++        -- bucket so a late callback cannot repopulate a newer generation.
++        local values = M.cache[key]
++        if values == nil then
++            values = {}
++            M.cache[key] = values
++        end
++
++        if values[index] == nil then
+             cb(params, function(result)
+-                M.cache[key][bufnr] = result or false
+-                done(vim.deepcopy(M.cache[key][bufnr]))
++                values[index] = result or false
++                done(vim.deepcopy(values[index]))
+             end)
+         else
+-            done(vim.deepcopy(M.cache[key][bufnr]))
++            done(vim.deepcopy(values[index]))
+         end
+     end
+ end
+
++--- creates a function that caches the output of an async callback, indexed by bufnr
++---@param cb function
++---@return fun(params: NullLsCacheParams, done: function): any
++M.by_bufnr_async = function(cb)
++    return async_cache(cb, function(params)
++        return params.bufnr
++    end)
++end
++
+ --- creates a function that caches the output of an async callback, indexed by project root
+ ---@param cb function
+ ---@return fun(params: NullLsParams, done: function): any
+ M.by_bufroot_async = function(cb)
+-    -- assign next available key, since we just want to avoid collisions
+-    local key = next_key
+-    M.cache[key] = {}
+-    next_key = next_key + 1
+-
+-    return function(params, done)
+-        local root = params.root
+-        assert(root, "root should not be empty when caching by bufroot")
+-        -- if we haven't cached a value yet, get it from cb
+-        if M.cache[key][root] == nil then
+-            -- make sure we always store a value so we know we've already called cb
+-            cb(params, function(result)
+-                M.cache[key][root] = result or false
+-                done(vim.deepcopy(M.cache[key][root]))
+-            end)
+-        else
+-            done(vim.deepcopy(M.cache[key][root]))
+-        end
+-    end
++    return async_cache(cb, function(params)
++        return assert(params.root, "root should not be empty when caching by bufroot")
++    end)
+ end
+
+ return M
