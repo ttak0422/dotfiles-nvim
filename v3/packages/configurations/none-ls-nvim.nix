@@ -31,7 +31,9 @@ in
     ## 出典
     [固定リビジョンの README](https://github.com/nvimtools/none-ls.nvim/blob/0b281893e36fe147077b49f022bf9cd78af3ad12/README.md)
   '';
-  plugin = sources.none-ls-nvim;
+  plugin = sources.none-ls-nvim.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../support/none-ls-cache-reset.patch ];
+  });
   extraPackages =
     with pkgs;
     # diagnostics
@@ -214,6 +216,10 @@ in
       idea_formatter_path = ../support/idea-format.lua;
     };
   });
+  tests.none-ls-cache-reset = luaCheck {
+    name = "none-ls-cache-reset";
+    script = builtins.readFile ../checks/none-ls-cache-reset.lua;
+  };
   tests.goimports-formatting = luaCheck {
     name = "goimports-formatting";
     script = builtins.readFile ../checks/goimports.lua;
