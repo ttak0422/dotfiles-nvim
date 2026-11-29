@@ -17,7 +17,7 @@ with sources;
 
     ## 主な機能
     - 文字列・関数・入れ子の部品で行を構成する。
-    - リポジトリ名とブランチ、ファイル名と控えめな相対ディレクトリ、診断と Git 差分、ruler の順に最大 4 行で表示する。情報のない行は省略する。
+    - ファイル名と相対ディレクトリ、ruler、リポジトリとブランチを winbar に表示する。診断と Git 差分は浮動 HUD に残す。
     - ruler は以前の `%4d,%-3d` 形式を使い、カラムの桁数が変わっても 3 桁までは表示幅を保つ。
     - イベント単位の更新キャッシュ、幅不足時の優先度、カーソルとの重なり回避を扱う。
 
@@ -28,7 +28,7 @@ with sources;
     Neovim 0.10 以上。
 
     ## 出典
-    [固定バージョンの README](https://github.com/ttak0422/hud.nvim/blob/4990a3ac4c73da75d64dba58d19f37ede17e7b6a/README.md)
+    [固定バージョンの README](https://github.com/ttak0422/hud.nvim/blob/a1149f48fd37f6d5eadc8244b60929b253e05b8a/README.md)
   '';
 
   plugin = sources.hud-nvim;
@@ -36,6 +36,7 @@ with sources;
     # lua
     ''
       local hud = require('hud')
+      local fit_winbar = require('hud.winbar').fit
       local api = vim.api
       local ignored_buftypes = { nofile = true, prompt = true, help = true, quickfix = true }
       local maven_prefixes = {
@@ -44,88 +45,84 @@ with sources;
         scala = { 'src/main/scala/', 'src/test/scala/' },
       }
       local git_roots = {}
-      local indicator = {
-        update = { 'BufModifiedSet' },
-        provider = function(ctx)
-          return vim.bo[ctx.buf].modified and ' ' or '''
-        end,
-        hl = 'DiagnosticWarn',
-        priority = 10,
-      }
-
-      -- Share the cached root across repository/path rows; never walk on cursor moves.
-      local function git_root(ctx)
-        local name = api.nvim_buf_get_name(ctx.buf)
-        local cached = git_roots[ctx.buf]
+      -- Share the cached root across the HUD and native winbar.
+      local function git_root(buf)
+        local name = api.nvim_buf_get_name(buf)
+        local cached = git_roots[buf]
         if not cached or cached.name ~= name then
           cached = {
             name = name,
-            root = name ~= ''' and vim.bo[ctx.buf].buftype == '''
+            root = name ~= ''' and vim.bo[buf].buftype == '''
               and not name:match('^%w+://') and vim.fs.root(name, { '.git' }) or false,
           }
-          git_roots[ctx.buf] = cached
+          git_roots[buf] = cached
         end
         return cached.root
       end
-      local repository = {
-        priority = 20,
-        update = { 'BufEnter' },
-        provider = function(ctx)
-          local root = git_root(ctx)
-          return root and (' ' .. vim.fn.fnamemodify(root, ':t')) or '''
-        end,
-        hl = 'WinBar',
-      }
-      local location = {
-        priority = 20,
-        update = { 'BufEnter', 'FileType', 'WinResized', 'VimResized', 'OptionSet' },
-        provider = function(ctx)
-          local name = api.nvim_buf_get_name(ctx.buf)
-          local root = git_root(ctx)
-          local relative = root and name:sub(#root + 2) or vim.fn.fnamemodify(name, ':.')
-          local path = vim.fn.fnamemodify(relative, ':h')
-          for _, prefix in ipairs(maven_prefixes[vim.bo[ctx.buf].filetype] or {}) do
-            if vim.startswith(path, prefix) then
-              path = path:sub(#prefix + 1)
-            end
+      local displaywidth = vim.fn.strdisplaywidth
+      local function literal(text)
+        return (text:gsub('%%', '%%%%'))
+      end
+      local function relative_path(buf, name, root)
+        local relative = root and name:sub(#root + 2) or vim.fn.fnamemodify(name, ':.')
+        local path = vim.fn.fnamemodify(relative, ':h')
+        for _, prefix in ipairs(maven_prefixes[vim.bo[buf].filetype] or {}) do
+          if vim.startswith(path, prefix) then path = path:sub(#prefix + 1) end
+        end
+        return path ~= ''' and path or '.'
+      end
+      function _G.DotfilesHudWinbar()
+        -- %{%...%} evaluates in the source window and interprets the returned format.
+        local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+        local width = api.nvim_win_get_width(win)
+        local name, root = api.nvim_buf_get_name(buf), git_root(buf)
+        local filename = vim.fn.fnamemodify(name, ':t')
+        filename = vim.fn.strtrans(filename ~= ''' and filename or '[No Name]')
+        local marker = vim.bo[buf].modified and ' ' or '''
+        local cursor = api.nvim_win_get_cursor(win)
+        local ruler = ('%4d,%-3d'):format(cursor[1], cursor[2] + 1)
+        local path = relative_path(buf, name, root)
+        local repo = root and vim.fn.strtrans(vim.fn.fnamemodify(root, ':t')) or '''
+        local status = vim.b[buf].gitsigns_status_dict
+        local branch = status and status.head
+        local right = branch and branch ~= ''' and
+          (repo .. (repo == ''' and ' ' or '  ') .. vim.fn.strtrans(branch)) or repo
+        local function positions(values)
+          local left_width = 1 + displaywidth(values[1] .. values[2])
+          local right_width = 1 + displaywidth(values[4])
+          local mid_width = displaywidth(values[3])
+          local start = math.floor((width - mid_width) / 2)
+          return left_width, start, start + mid_width, right_width
+        end
+        local selected = fit_winbar({
+          { text = marker .. filename },
+          { text = ' ' .. vim.fn.strtrans(path), short = ' ' .. vim.fn.strtrans(vim.fn.pathshorten(path)),
+            priority = 90 },
+          { text = ruler },
+          { text = right },
+        }, function(values)
+          local left_width, start, after, right_width = positions(values)
+          if values[3] == ''' then return left_width + right_width <= width end
+          return left_width < start and after + right_width < width
+        end)
+        local _, shown_path, middle, git = unpack(selected)
+        local focused = win == tonumber(vim.g.actual_curwin)
+        local filename_hl = '%#' .. (focused and 'Title' or 'WinBarNC') .. '#'
+        local left = ' ' .. (marker ~= ''' and '%#DiagnosticWarn#' .. marker or ''')
+          .. filename_hl .. literal(filename)
+        if shown_path ~= ''' then left = left .. '%#HudPath#' .. literal(shown_path) end
+        local base = focused and 'WinBar' or 'WinBarNC'
+        local normal = '%#' .. base .. '#'
+        local left_width, start, after, right_width = positions(selected)
+        if middle == ''' then
+          if left_width + right_width > width then
+            return filename_hl .. ' %<' .. literal(filename) .. normal .. '%= '
           end
-          if api.nvim_win_get_width(ctx.win) < 100 then
-            path = vim.fn.pathshorten(path)
-          end
-          return { ' ', { provider = path ~= ''' and path or '.', hl = 'HudPath' } }
-        end,
-      }
-      local file = {
-        -- Keep the row padding with the filename when lower-priority parts yield.
-        priority = 20,
-        update = { 'BufEnter' },
-        provider = function(ctx)
-          local filename = vim.fn.fnamemodify(api.nvim_buf_get_name(ctx.buf), ':t')
-          return {
-            ' ',
-            indicator,
-            { provider = filename ~= ''' and filename or '[No Name]', hl = 'Title' },
-          }
-        end,
-      }
-      local ruler = {
-        update = { 'CursorMoved', 'CursorMovedI', 'TextChanged', 'TextChangedI', 'TextChangedP', 'WinEnter', 'WinLeave' },
-        provider = function(ctx)
-          return { ' ', { provider = ('%4d,%-3d'):format(ctx.lnum, ctx.byte_col + 1), hl = 'WinBar' } }
-        end,
-        priority = 10,
-      }
-      local branch = {
-        update = { 'User', 'BufEnter', 'WinEnter', 'WinLeave' },
-        provider = function(ctx)
-          local status = vim.b[ctx.buf].gitsigns_status_dict
-          if not status or not status.head or status.head == ''' then
-            return '''
-          end
-          return '  ' .. status.head
-        end,
-        priority = 0,
-      }
+          return left .. normal .. '%=' .. literal(git) .. ' '
+        end
+        return left .. normal .. (' '):rep(start - left_width)
+          .. middle .. (' '):rep(width - after - right_width) .. literal(git) .. ' '
+      end
       local diagnostics = {
         update = { 'DiagnosticChanged' },
         provider = function(ctx)
@@ -158,9 +155,8 @@ with sources;
           return #result > 1 and result or nil
         end,
       }
-      -- Equal-priority trailing parts yield first when the combined row does not fit.
-      local active = { { repository, branch }, { file, location }, { diagnostics, git_diff }, ruler }
-      local inactive = { active[1], active[2] }
+      local active = { { diagnostics, git_diff } }
+      local inactive = {}
       local group = api.nvim_create_augroup('hud-config', { clear = true })
       local function highlights()
         local path = api.nvim_get_hl(0, { name = 'TelescopeResultsComment', link = false, create = false })
@@ -171,6 +167,9 @@ with sources;
       end
       highlights()
       api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
+      api.nvim_create_autocmd('User', { group = group, pattern = 'GitSignsUpdate', callback = function()
+        vim.cmd.redrawstatus()
+      end })
       -- These events are outside hud.nvim's supported component dependencies.
       api.nvim_create_autocmd({ 'BufFilePost', 'DirChanged', 'BufWipeout' }, {
         group = group,
@@ -185,6 +184,7 @@ with sources;
       })
       hud.setup({
         position = { col = 1 },
+        winbar = [[%{%v:lua.DotfilesHudWinbar()%}]],
         hl = 'WinBar',
         inactive_hl = 'WinBarNC',
         filter = function(ctx)
@@ -235,40 +235,34 @@ with sources;
             and api.nvim_win_get_config(float).height == #expected
         end, 10), 'HUD rows: ' .. vim.inspect((rows(win))) .. ', expected: ' .. vim.inspect(expected))
       end
-      local function segments(filename, directory, win)
-        local lines, float = rows(win)
-        local row = lines[2] and vim.trim(lines[1]):match('^repository') and 2 or 1
-        local text = lines[row]
-        local first = assert(text:find(filename, 1, true)) - 1
-        local marks = api.nvim_buf_get_extmarks(api.nvim_win_get_buf(float),
-          api.nvim_create_namespace('hud.nvim'), { row - 1, 0 }, { row - 1, -1 }, { details = true })
-        local title, path = false, false
-        for _, mark in ipairs(marks) do
-          local detail = mark[4]
-          if detail.hl_group == 'Title' then
-            assert(mark[3] == first and detail.end_col == first + #filename, 'filename highlight leaked')
-            title = true
-          elseif detail.hl_group == 'HudPath' then
-            assert(directory and mark[3] == first + #filename + 1
-              and detail.end_col == #text, 'directory highlight leaked')
-            path = true
-          end
-        end
-        assert(title and path == (directory ~= nil), 'missing or unexpected filename/path highlight')
-        assert(text:sub(-1) ~= ' ', 'file row has a stray separator')
+      local function bar_for(win)
+        return api.nvim_eval_statusline(vim.wo[win].winbar, { winid = win, use_winbar = true, highlights = true })
       end
       local function header(repository_name, directory, filename, win)
-        local row = filename .. (directory and ' ' .. directory or ''')
-        local expected = repository_name and { repository_name, row } or { row }
+        win = win or api.nvim_get_current_win()
+        local expected = ' ' .. filename .. (directory and ' ' .. directory or ''')
+        local bar
         assert(vim.wait(2000, function()
-          local lines = rows(win)
-          if not lines then return false end
-          for i, text in ipairs(expected) do
-            if vim.trim(lines[i] or ''') ~= text then return false end
-          end
-          return true
-        end, 10), 'HUD header: ' .. vim.inspect((rows(win))))
-        segments(filename:gsub('^ ', '''), directory, win)
+          if vim.wo[win].winbar == ''' then return false end
+          bar = bar_for(win)
+          if bar.str:sub(1, #expected) ~= expected or bar.str:sub(-1) ~= ' ' then return false end
+          return not repository_name or bar.str:sub(-#repository_name - 1) == repository_name .. ' '
+        end, 10), 'winbar: ' .. vim.inspect(bar) .. ', expected: ' .. expected)
+        local expected_group = win == api.nvim_get_current_win() and 'Title' or 'WinBarNC'
+        local filename_start = vim.startswith(filename, ' ') and 1 + #' ' or 1
+        local actual_group
+        for _, hl in ipairs(bar.highlights) do
+          if hl.start <= filename_start then actual_group = hl.group end
+        end
+        assert(actual_group == expected_group, 'filename focus highlight: ' .. vim.inspect(bar.highlights))
+        if directory then
+          assert(vim.iter(bar.highlights):any(function(hl)
+            return hl.group == 'HudPath' and hl.start == 1 + #filename
+          end), 'relative directory needs its own highlight')
+        else
+          assert(not vim.iter(bar.highlights):any(function(hl) return hl.group == 'HudPath' end),
+            'relative path should be omitted')
+        end
       end
       local function status(value)
         vim.b.gitsigns_status_dict = value
@@ -326,34 +320,36 @@ with sources;
         api.nvim_exec_autocmds('BufModifiedSet', {})
         status({ head = 'hud-test', added = 2, changed = 3, removed = 4 })
         diagnostics(true)
-        expect({ 'repository  hud-test', 'Example.txt src/example', ' 1  1   2  3  4', '20,1' })
+        expect({ ' 1  1   2  3  4' })
         diagnostics(false)
-        expect({ 'repository  hud-test', 'Example.txt src/example', ' 2  3  4', '20,1' })
+        expect({ ' 2  3  4' })
         status({ head = 'hud-next' })
         diagnostics(true)
-        expect({ 'repository  hud-next', 'Example.txt src/example', ' 1  1', '20,1' })
+        expect({ ' 1  1' })
         diagnostics(false)
-        expect({ 'repository  hud-next', 'Example.txt src/example', '20,1' })
+        assert(vim.wait(2000, function() return rows() == nil end, 10))
         -- Restore both providers and verify they share one row after repeated updates.
         diagnostics(true)
         status({ head = 'hud-test', changed = 1 })
-        expect({ 'repository  hud-test', 'Example.txt src/example', ' 1  1   1', '20,1' })
+        expect({ ' 1  1   1' })
         local source = api.nvim_get_current_win()
         vim.cmd.vsplit()
         resized(80)
-        expect({ 'repository  hud-test', 'Example.txt s/example', ' 1  1   1', '20,1' })
-        expect({ 'repository  hud-test', 'Example.txt src/example' }, source)
-        segments('Example.txt', 'src/example', source)
+        expect({ ' 1  1   1' })
+        assert(vim.wait(2000, function() return rows(source) == nil end, 10))
+        header('repository  hud-test', 'src/example', 'Example.txt', source)
+        header('repository  hud-test', 'src/example', 'Example.txt')
+        resized(54)
+        header('repository  hud-test', 's/example', 'Example.txt')
         resized(18)
-        header('repository', nil, 'Example.txt')
+        header(nil, nil, 'Example.txt')
         vim.cmd.only()
         api.nvim_exec_autocmds('WinResized', {})
         diagnostics(false)
         status({})
         api.nvim_buf_set_name(0, repository .. '/Renamed.txt')
         api.nvim_exec_autocmds('BufFilePost', {})
-        expect({ 'repository', 'Renamed.txt .', '20,1' })
-        segments('Renamed.txt', '.')
+        header('repository', '.', 'Renamed.txt')
         edit(repository .. '/日本語/例.txt')
         header('repository', '日本語', '例.txt')
         edit(repository .. '/src/main/java/org/example/Example.java')
@@ -363,7 +359,6 @@ with sources;
         vim.fn.mkdir(plain, 'p')
         vim.cmd.cd(vim.fn.fnameescape(plain))
         edit(plain .. '/notes/Notes.txt')
-        expect({ 'Notes.txt notes', '20,1' })
         vim.cmd.cd(vim.fn.fnameescape(plain .. '/notes'))
         header(nil, '.', 'Notes.txt')
         vim.cmd.cd(vim.fn.fnameescape(repository))
@@ -374,29 +369,20 @@ with sources;
         header(nil, directory, 'Clipped.txt')
         vim.cmd.vsplit()
         resized(18)
-        assert(vim.wait(2000, function()
-          local lines = rows()
-          return lines and vim.trim(lines[1]) == 'Clipped.txt'
-            and lines[1]:sub(-1) ~= ' '
-        end, 10), 'filename must keep its padding without a stray path separator when space is tight')
+        header(nil, nil, 'Clipped.txt')
         vim.cmd.only()
         api.nvim_exec_autocmds('WinResized', {})
 
-        -- Let the ruler determine the width, then cross 1/2/3-digit column boundaries.
+        -- Verify true centering even when the left and right text differ in length.
         edit(plain .. '/x')
-        expect({ 'x .', '20,1' })
-        local _, float = rows()
-        local before = api.nvim_win_get_config(float)
+        header(nil, '.', 'x')
         local scans = root_calls
         for _, column in ipairs({ 9, 10, 99, 100, 10, 1 }) do
           api.nvim_win_set_cursor(0, { 20, column - 1 })
-          api.nvim_exec_autocmds('CursorMoved', {})
           local formatted = ('%4d,%-3d'):format(20, column)
-          expect({ 'x .', vim.trim(formatted) })
-          local lines, current = rows()
-          local after = api.nvim_win_get_config(current)
-          assert(lines[#lines] == ' ' .. formatted, 'ruler lost fixed-width padding')
-          assert(after.width == before.width and after.col == before.col, 'column movement shifted HUD')
+          local win = api.nvim_get_current_win()
+          local start = math.floor((api.nvim_win_get_width(win) - #formatted) / 2) + 1
+          assert(bar_for(win).str:sub(start, start + #formatted - 1) == formatted, 'ruler is not centered')
         end
         assert(root_calls == scans, 'cursor movement must not repeat Git root discovery')
         vim.cmd.enew()
@@ -404,11 +390,10 @@ with sources;
         vim.bo.modified = false
         api.nvim_win_set_cursor(0, { 20, 0 })
         api.nvim_exec_autocmds('CursorMoved', {})
-        expect({ '[No Name] .', '20,1' })
-        segments('[No Name]', '.')
+        header(nil, '.', '[No Name]')
         vim.bo.buftype = 'nofile'
         hud.refresh()
-        assert(vim.wait(2000, function() return rows() == nil end, 10), 'special buffer must stay hidden')
+        assert(vim.wait(2000, function() return rows() == nil and vim.wo.winbar == ''' end, 10), 'special buffer must stay hidden')
       end, debug.traceback)
       hud.disable()
       vim.diagnostic.reset(ns)

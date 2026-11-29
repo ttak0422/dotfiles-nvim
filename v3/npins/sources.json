@@ -629,9 +629,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "4990a3ac4c73da75d64dba58d19f37ede17e7b6a",
-      "url": "https://github.com/ttak0422/hud.nvim/archive/4990a3ac4c73da75d64dba58d19f37ede17e7b6a.tar.gz",
-      "hash": "sha256-yPfvURokEW3bEPGNjO9GupP5X1n+tIFeYQFg/0KnDuI="
+      "revision": "a1149f48fd37f6d5eadc8244b60929b253e05b8a",
+      "url": "https://github.com/ttak0422/hud.nvim/archive/a1149f48fd37f6d5eadc8244b60929b253e05b8a.tar.gz",
+      "hash": "sha256-q37OG2AiIJx7RVOG4KKM8qR2tU2Bu3OO5Tr8mI3gXGE="
     },
     "hydra.nvim": {
       "type": "GitRelease",
