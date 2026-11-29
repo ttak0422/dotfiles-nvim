@@ -158,7 +158,6 @@ let
       plugin = sources.slackbuf;
       dependPlugins = [ definitions.goda-vim definitions.telescope-nvim ];
       config = ''
-        vim.g.slackbuf_auth_mode = "session"
         vim.g.slackbuf_confirm_send = false
         require("slackbuf").setup({
           reactions = {
@@ -214,7 +213,7 @@ let
     win-box-nvim = load ./win-box-nvim.nix;
     worktab-nvim = load ./worktab-nvim.nix;
     zen-nvim = load ./zen-nvim.nix;
-  } // lib.optionalAttrs (environment == "default") {
+  } // lib.optionalAttrs (environment != "neovide") {
     bg-nvim = load ./bg-nvim.nix;
     image-nvim = load ./image-nvim.nix;
   };

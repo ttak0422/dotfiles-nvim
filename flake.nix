@@ -107,7 +107,7 @@
                 "terraform"
               ];
           };
-          v3Configurations = lib.genAttrs [ "default" "neovide" ] (environment:
+          v3Configurations = lib.genAttrs [ "default" "biz" "neovide" ] (environment:
             import (./v3/environments + "/${environment}.nix") {
               pkgs = v3Pkgs;
               inherit inputs';
@@ -170,6 +170,8 @@
             inherit (v3Pkgs) git-gtr;
           } // lib.optionalAttrs (system == "aarch64-darwin") {
             "v3/default" = v3Neovim;
+            "v3/hobby" = v3Neovim;
+            "v3/biz" = v3Editors.biz;
             "v3/bundle" = v3Bundle;
             "v3/neovide" = v3Editors.neovide;
             "v3/graph" = v3Graph;
