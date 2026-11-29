@@ -158,6 +158,7 @@ let
       plugin = sources.slackbuf;
       dependPlugins = [ definitions.goda-vim definitions.telescope-nvim ];
       config = ''
+        vim.g.slackbuf_auth_mode = "session"
         vim.g.slackbuf_confirm_send = false
         require("slackbuf").setup({
           reactions = {
