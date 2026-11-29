@@ -12,10 +12,19 @@ in
   extraPackages = [ binary ];
   config = # lua
     ''
-      vim.env.GODA_SKK_STATE_DIR = vim.fn.stdpath("state") .. "/goda-skk"
       vim.g["goda_skk#binary"] = "${binary}/bin/goda-skk"
       vim.keymap.set({ "i", "c", "t" }, "<C-j>", "<Plug>(goda-skk-enable)", {
         silent = true, desc = "Enable Goda SKK",
+      })
+      local group = vim.api.nvim_create_augroup("GodaSkkFocus", { clear = true })
+      vim.api.nvim_create_autocmd("FocusGained", {
+        group = group,
+        desc = "Return Goda SKK to ASCII when Neovim regains focus",
+        callback = function()
+          if vim.g["goda_skk#enabled"] then
+            vim.fn["goda_skk#disable"]()
+          end
+        end,
       })
     '';
   doc = ''
@@ -29,6 +38,8 @@ in
     - 送り仮名付き変換、単語登録、ユーザー辞書、変換取消に対応します。
     - 挿入モード、コマンドライン、端末で入力でき、変換前表示と状態popupを内蔵します。
     - Goda起動時、TCP 1178で待受中のyaskkservを検出するとサーバーを使い、未検出なら同梱辞書を使います。
+    - Godaの学習辞書は無効です。既存の学習辞書は読み書きせず、削除もしません。
+    - SKKサーバーへはUTF-8で問い合わせ、UTF-8で候補を受信します。同梱辞書のEUC-JPとは独立しています。
     - サーバー選択後に接続できなくなった場合は同梱辞書へ退避し、再接続できればサーバーへ戻ります。
     - goda-cmp補完とGoogle日本語入力の辞書は上流の任意連携です。
 
@@ -114,6 +125,10 @@ in
         # Each mode is the first SKK use in a new editor, not masked by InsertEnter.
         nvim = start()
         try:
+            user_dict = pathlib.Path(nvim.call("stdpath", "state")) / "goda-skk" / "SKK-JISYO.user"
+            user_dict.parent.mkdir(parents=True, exist_ok=True)
+            learned = ";; okuri-ari entries.\n;; okuri-nasi entries.\nかんじ /�����/\n"
+            user_dict.write_text(learned, encoding="utf-8")
             send(nvim, "i<C-j>aiueo")
             wait(nvim, lambda: nvim.current.line == "あいうえお", "hiragana input")
             send(nvim, "<Esc>")
@@ -123,15 +138,14 @@ in
             send(nvim, "i<C-j>Kanji<Space>")
             wait(nvim, lambda: nvim.current.line.startswith("▼") and len(nvim.current.line) > 1, "EUC-JP dictionary conversion")
             first = nvim.current.line
+            assert "�" not in first, "disabled learning must not read the stale candidate"
             send(nvim, "<Space>")
             wait(nvim, lambda: nvim.current.line != first, "next candidate")
             selected = nvim.current.line.removeprefix("▼")
             assert any("\u4e00" <= char <= "\u9fff" for char in selected), selected
             send(nvim, "<C-j><Esc>")
             wait(nvim, lambda: nvim.current.line == selected and nvim.eval("mode()") == "n", "confirm conversion")
-            user_dict = pathlib.Path(nvim.eval("$GODA_SKK_STATE_DIR")) / "SKK-JISYO.user"
-            wait(nvim, lambda: user_dict.exists() and selected in user_dict.read_text(), "persist learned candidate")
-            assert str(user_dict).startswith(os.environ["XDG_STATE_HOME"])
+            assert user_dict.read_text(encoding="utf-8") == learned, "disabled learning must not write the user dictionary"
             nvim.current.buffer[:] = [""]
             send(nvim, "i<C-j>aiujk")
             wait(nvim, lambda: nvim.current.line == "あいう" and nvim.eval("mode()") == "i"
@@ -140,6 +154,16 @@ in
             wait(nvim, lambda: nvim.current.line == "あいうabc", "ASCII input after insert-mode jk")
             send(nvim, "jk")
             wait(nvim, lambda: nvim.eval("mode()") == "n", "ordinary insert jk still escapes")
+            nvim.current.buffer[:] = [""]
+            send(nvim, "i<C-j>Kanji<Space>")
+            wait(nvim, lambda: nvim.current.line.startswith("▼"), "preedit before regaining focus")
+            chosen = nvim.current.line.removeprefix("▼")
+            nvim.exec_lua("vim.api.nvim_exec_autocmds('FocusLost', {})")
+            assert nvim.call("goda_skk#is_enabled")
+            nvim.exec_lua("vim.api.nvim_exec_autocmds('FocusGained', {})")
+            send(nvim, "abc")
+            wait(nvim, lambda: nvim.current.line == chosen + "abc" and nvim.eval("mode()") == "i"
+                 and not nvim.call("goda_skk#is_enabled"), "focus return commits preedit and switches to ASCII")
         finally:
             stop(nvim)
 
@@ -152,10 +176,16 @@ in
                  and not nvim.call("goda_skk#is_enabled"), "jk disables SKK without leaving search")
             send(nvim, "abc")
             wait(nvim, lambda: nvim.call("getcmdline") == "あいうえおabc", "ASCII input after search jk")
+            send(nvim, "<C-j>ai")
+            wait(nvim, lambda: nvim.call("getcmdline") == "あいうえおabcあい", "kana before search focus return")
+            nvim.exec_lua("vim.api.nvim_exec_autocmds('FocusGained', {})")
+            send(nvim, "z")
+            wait(nvim, lambda: nvim.call("getcmdline") == "あいうえおabcあいz" and nvim.eval("mode()") == "c"
+                 and not nvim.call("goda_skk#is_enabled"), "search focus return stays in command-line mode")
             send(nvim, "<Esc>")
             wait(nvim, lambda: nvim.eval("mode()") == "n", "leave command line")
             send(nvim, "i<C-j>Kanji<Space>")
-            wait(nvim, lambda: nvim.current.line == "▼" + selected, "reload learned candidate")
+            wait(nvim, lambda: nvim.current.line == first, "restart preserves the read-only dictionary order")
             send(nvim, "<C-g><Esc>")
         finally:
             stop(nvim)
@@ -173,13 +203,20 @@ in
             # j^H (as with the old escape rule). Neither case sends a literal k.
             wait(nvim, lambda: any(line in ("あいうえおabc", "あいうえおj^Habc")
                                   for line in nvim.current.buffer[:]), "ASCII input after terminal jk")
+            send(nvim, "<C-j>ai")
+            wait(nvim, lambda: any(line.endswith("あい") for line in nvim.current.buffer[:]), "terminal kana before focus return")
+            nvim.exec_lua("vim.api.nvim_exec_autocmds('FocusGained', {})")
+            send(nvim, "z")
+            wait(nvim, lambda: any(line.endswith("あいz") for line in nvim.current.buffer[:])
+                 and nvim.eval("mode()") == "t" and not nvim.call("goda_skk#is_enabled"),
+                 "terminal focus return stays in terminal mode")
             send(nvim, "<C-\\><C-n>")
             wait(nvim, lambda: nvim.eval("mode()") == "n", "leave terminal")
             assert not nvim.call("goda_skk#is_enabled")
         finally:
             stop(nvim)
 
-        print("Goda SKK: insert, conversion, cycling, learning/restart, jk, command-line and terminal passed")
+        print("Goda SKK: insert, conversion, cycling, learning/restart, jk, command-line, terminal and focus reset passed")
       '';
     in
     pkgs.runCommand "skk-input" { } ''
