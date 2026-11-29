@@ -2,6 +2,7 @@
   pkgs,
   inputs',
   environment,
+  profile ? environment,
   slackbufAuthMode ? "session",
 }:
 let
@@ -81,11 +82,11 @@ with packages;
       core.definition
       // {
         test = luaCheck {
-          name = "environment-${environment}";
+          name = "environment-${profile}";
           preInit = if environment == "neovide" then "vim.g.neovide = true" else "";
           script = ''
             local gui = ${if environment == "neovide" then "true" else "false"}
-            assert(vim.env.NVIM_APPNAME == "nvim-v3-${environment}")
+            assert(vim.env.NVIM_APPNAME == "nvim-v3-${profile}")
             assert(vim.env.SLACKBUF_AUTH_MODE == "${slackbufAuthMode}")
             local image = vim.api.nvim_get_runtime_file("lua/image/init.lua", true)
             assert((#image == 0) == gui, "terminal image plugin must be absent from Neovide")

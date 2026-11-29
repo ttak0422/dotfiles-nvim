@@ -107,7 +107,7 @@
                 "terraform"
               ];
           };
-          v3Configurations = lib.genAttrs [ "default" "biz" "neovide" ] (environment:
+          v3Configurations = lib.genAttrs [ "default" "biz" "neovide" "neovide-biz" ] (environment:
             import (./v3/environments + "/${environment}.nix") {
               pkgs = v3Pkgs;
               inherit inputs';
@@ -174,6 +174,7 @@
             "v3/biz" = v3Editors.biz;
             "v3/bundle" = v3Bundle;
             "v3/neovide" = v3Editors.neovide;
+            "v3/neovide-biz" = v3Editors.neovide-biz;
             "v3/graph" = v3Graph;
           };
           # The graph uses the same complete, macOS-only configuration as v3/default.
