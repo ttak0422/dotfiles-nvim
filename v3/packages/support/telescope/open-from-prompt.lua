@@ -46,7 +46,7 @@ local function dispatch_close(buf, close)
   end
 end
 
-local function with_mapping(pick, open, close, configure)
+function M.with_mapping(pick, open, close, configure)
   return function(opts)
     opts = vim.tbl_extend("force", {}, opts or {})
     if configure then configure(opts) end
@@ -109,7 +109,7 @@ function M.setup(telescope)
     pterm.kill(name)
   end
 
-  local open_sessions = with_mapping(sessions.sessions, open_session_from_prompt, close_session, function(opts)
+  local open_sessions = M.with_mapping(sessions.sessions, open_session_from_prompt, close_session, function(opts)
     opts.prompt_title = opts.prompt_title or "pterm sessions | <C-o> open/new | <C-x> end"
     local attach = opts.attach_mappings
     opts.attach_mappings = function(buf, map)
@@ -126,7 +126,7 @@ function M.setup(telescope)
   sessions.pterm = open_sessions
 
   local worktab_picker = telescope.extensions.worktab
-  worktab_picker.worktab = with_mapping(worktab_picker.worktab, function(buf, name)
+  worktab_picker.worktab = M.with_mapping(worktab_picker.worktab, function(buf, name)
     actions.close(buf)
     local worktab = require("worktab")
     if not worktab.goto_tab(name) then worktab.tabnew(name) end
@@ -148,7 +148,7 @@ function M.setup_track()
     require("track.create").create(vim.trim(prompt))
   end
   for _, name in ipairs({ "search_title", "search_body" }) do
-    local search = with_mapping(track[name], create_note)
+    local search = M.with_mapping(track[name], create_note)
     track[name] = function(opts)
       -- Load the configured picker before the first :Track search, too.
       require("telescope")
