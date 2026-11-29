@@ -43,7 +43,7 @@ in
     ## 使い方
     `require("komado").setup({ root = ... })` で内容を定義し、`open()`・`close()`・`toggle()`・`redraw()` で操作する。README のキーマップやコマンドは設定例であり、標準では登録されない。
 
-    `:KomadoTimeline [project-id]` selects a Track project from the configured vault (`~/track/`). In the sidebar, `t` selects a project for the current tab, `K` previews the current Timeline row, and `r` refreshes. Unassigned tabs hide the Timeline section; `:KomadoTimeline!` clears the current tab's selection. Tasks and recent updates use local timestamps. Only the currently visible Timeline polls, every five seconds. No project is created or changed automatically.
+    `:KomadoTimeline [project-id]` selects a Track project from the configured vault (`~/track/`). In the sidebar, `t` selects a project for the current tab, `K` previews the current Timeline row, and `r` refreshes. Unassigned tabs hide the Timeline section; `:KomadoTimeline!` clears the current tab's selection. Tasks and recent updates use local timestamps. Only the currently visible Timeline polls, every five seconds. In the project picker, Ctrl-o uses an exact project ID from the prompt, while Enter uses the selected result. No project is created or changed automatically.
 
     ## 要件
     This configuration uses Track and its bundled CLI. README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
@@ -57,6 +57,11 @@ in
   ];
   extraPackages = [ mimori ];
   preConfig = luaConfig (''
+    package.preload["dotfiles.komado_timeline_picker"] = function()
+      return dofile("${../support/telescope/komado-timeline.lua}")(
+        dofile("${../support/telescope/open-from-prompt.lua}")
+      )
+    end
     package.preload["mimori.client"] = function() return dofile("${../support/mimori/client.lua}") end
     package.preload["mimori.labels"] = function() return dofile("${../support/mimori/labels.lua}") end
     package.preload["mimori.komado"] = function() return dofile("${../support/mimori/komado.lua}") end
@@ -749,10 +754,8 @@ in
               err and vim.log.levels.ERROR or vim.log.levels.INFO)
             return
           end
-          vim.ui.select(data.projects, {
-            prompt = "Sidebar timeline",
-            format_item = function(project) return project.title .. " (" .. project.project_id .. ")" end,
-          }, function(project)
+          require("telescope")
+          require("dotfiles.komado_timeline_picker")(data.projects, function(project)
             if timeline_requests[tab] ~= request then return end
             timeline_requests[tab] = nil
             if project then set_timeline(tab, project.project_id, focus) end
@@ -872,6 +875,10 @@ in
       vim.api.nvim_create_user_command("PomodoroReset", pomodoro.reset, {})
     ''
   );
+  tests.komado-timeline-picker = luaCheck {
+    name = "komado-timeline-picker";
+    script = builtins.readFile ../checks/komado-timeline-picker.lua;
+  };
   tests.komado-timeline-lifecycle = luaCheck {
     name = "komado-timeline-lifecycle";
     preInit = ''
@@ -941,8 +948,8 @@ in
         "Unassigned tabs must keep Claude, Codex, Git order")
       assert(positions[""] > positions.Codex + 2, "Git belongs below the vertical spacer")
       assert(#timeline_test.views == 0, "opening must not choose or create a project")
-      local select = vim.ui.select
-      vim.ui.select = function(items, _, callback) callback(items[1]) end
+      local picker = package.loaded["dotfiles.komado_timeline_picker"]
+      package.loaded["dotfiles.komado_timeline_picker"] = function(items, callback) callback(items[1]) end
       local sidebar = require("komado.state").get()
       local sidebar_win, sidebar_buf = sidebar.winid, sidebar.bufnr
       local function split_windows()
@@ -965,7 +972,7 @@ in
           "Open must focus the Timeline section")
       end
       open_inline()
-      vim.ui.select = select
+      package.loaded["dotfiles.komado_timeline_picker"] = picker
       local first = timeline_test.views[1]
       assert(timeline_test.lists == 1 and first.project_id == "fixture")
       assert(first.reads > 0 and first.watches > 0)
@@ -1091,7 +1098,7 @@ in
 
       -- The picker callback may arrive after the user has switched tabs.
       local choose
-      vim.ui.select = function(items, _, callback)
+      package.loaded["dotfiles.komado_timeline_picker"] = function(items, callback)
         choose = function() callback(items[1]) end
       end
       vim.cmd("tabnew")
@@ -1105,7 +1112,7 @@ in
       assert(vim.wait(1000, function() return timeline_test.views[3].watches == 1 end))
       vim.cmd("tabclose")
       assert(vim.wait(1000, function() return timeline_test.views[3].disposals == 1 end))
-      vim.ui.select = select
+      package.loaded["dotfiles.komado_timeline_picker"] = picker
       komado.close()
 
       for _, close in ipairs({
