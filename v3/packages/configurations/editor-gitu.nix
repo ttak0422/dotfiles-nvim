@@ -4,6 +4,7 @@
   sources,
   definitions,
   luaConfig,
+  luaCheck,
   inputs',
 }:
 with sources;
@@ -65,9 +66,50 @@ with sources;
         return ok, err
       end
 
-      local function close_split(win, buf)
-        if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
+      local terminal_window_options = {
+        "number", "relativenumber", "signcolumn", "foldcolumn", "statuscolumn", "wrap",
+      }
+
+      local function prepare_window()
+        local split = split_if_single_window()
+        local win = vim.api.nvim_get_current_win()
+        local presentation = { win = win, split = split }
+        if not split then
+          presentation.buf = vim.api.nvim_win_get_buf(win)
+          presentation.view = vim.fn.winsaveview()
+          presentation.options = {}
+          for _, name in ipairs(terminal_window_options) do
+            presentation.options[name] = vim.api.nvim_get_option_value(name, { win = win, scope = "local" })
+          end
+        end
+        return presentation
+      end
+
+      local function restore_window(presentation, terminal)
+        local win = presentation.win
+        if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= terminal then
+          return
+        end
+        if presentation.split then
           pcall(vim.api.nvim_win_close, win, true)
+          return
+        end
+        local buf = presentation.buf
+        local has_original = vim.api.nvim_buf_is_valid(buf)
+        if not has_original then
+          buf = vim.api.nvim_create_buf(true, false)
+        end
+        vim.api.nvim_win_set_buf(win, buf)
+        if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= buf then
+          return
+        end
+        for name, value in pairs(presentation.options) do
+          vim.api.nvim_set_option_value(name, value, { win = win, scope = "local" })
+        end
+        if has_original then
+          vim.api.nvim_win_call(win, function()
+            vim.fn.winrestview(presentation.view)
+          end)
         end
       end
 
@@ -89,8 +131,8 @@ with sources;
           if #wins > 0 then
             vim.api.nvim_set_current_win(wins[1])
           else
-            split_if_single_window()
-            vim.api.nvim_win_set_buf(0, entry.buf)
+            entry.presentation = prepare_window()
+            vim.api.nvim_win_set_buf(entry.presentation.win, entry.buf)
           end
           vim.cmd.startinsert()
           return
@@ -100,16 +142,15 @@ with sources;
           vim.notify("Gitu session name already in use; refusing to take ownership", vim.log.levels.ERROR)
           return
         end
-        local did_split = split_if_single_window()
-        local win = vim.api.nvim_get_current_win()
-        local opened, err = with_editor_origin(win, function()
+        local presentation = prepare_window()
+        local opened, err = with_editor_origin(presentation.win, function()
           -- Launch the TUI itself; quitting it ends the managed PTY.
           pterm.open(name, { name, "gitu" })
         end)
-        local buf = vim.api.nvim_get_current_buf()
-        if not opened or not pterm.is_connected(name) or vim.api.nvim_buf_get_name(buf) ~= "pterm://" .. name then
-          if did_split then
-            close_split(win, buf)
+        local buf = vim.api.nvim_win_is_valid(presentation.win) and vim.api.nvim_win_get_buf(presentation.win)
+        if not opened or not pterm.is_connected(name) or not buf or vim.api.nvim_buf_get_name(buf) ~= "pterm://" .. name then
+          if buf then
+            restore_window(presentation, buf)
           end
           vim.notify("Gitu could not start pterm" .. (err and ": " .. tostring(err) or ""), vim.log.levels.ERROR)
           return
@@ -118,7 +159,7 @@ with sources;
         -- This is a dedicated direct Gitu child, even before the first daemon
         -- foreground sample. Never infer this from a pterm buffer name alone.
         vim.b[buf].gitu_pterm_session = name
-        entry = { buf = buf, split = did_split and win or nil }
+        entry = { buf = buf, presentation = presentation }
         sessions[name] = entry
         vim.api.nvim_create_autocmd("TermClose", {
           group = group,
@@ -128,9 +169,9 @@ with sources;
             -- The bridge can end while the daemon is still alive. Keep
             -- instance ownership so GituClear can also stop detached sessions.
             entry.buf = nil
-            if entry.split then
-              close_split(entry.split, buf)
-            end
+            -- Move the terminal out of the reused window before pterm deletes
+            -- its buffer; Neovim otherwise closes that window with the buffer.
+            restore_window(entry.presentation, buf)
           end,
         })
       end
@@ -168,4 +209,9 @@ with sources;
       end, { desc = "Stop only this Neovim's dedicated Gitu sessions" })
     ''
   );
+  tests.gitu-window-lifecycle = luaCheck {
+    name = "gitu-window-lifecycle";
+    ui = true;
+    script = builtins.readFile ../checks/gitu-window-lifecycle.lua;
+  };
 }
