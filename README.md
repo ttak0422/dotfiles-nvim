@@ -28,6 +28,14 @@ Use a different `NVIM_APPNAME` if you want separate state.
 For the most predictable compatibility, match the Neovim version pinned by
 the flake.
 
+## SlackBuf profiles
+
+- `nix run '.#v3/hobby'`: use the Slack desktop session. This is also
+  the existing `v3/default` profile, and `v3/neovide` uses the same auth mode.
+- `nix run '.#v3/biz'`: use Slack OAuth only, with separate Neovim data and state.
+  Set `SLACKBUF_OAUTH_CLIENT_ID` to your Slack app's public Client ID before
+  launching, then run `:SlackBuf` to sign in.
+
 ## v3/default dependency graph
 
 The complete v3 profile and graph are available on `aarch64-darwin` (Apple Silicon
