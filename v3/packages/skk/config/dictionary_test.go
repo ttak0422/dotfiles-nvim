@@ -14,10 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/Shougo/goda-skk.vim/dictionary/skkserv"
-	"github.com/Shougo/goda-skk.vim/engine"
 	"unicode/utf8"
+
+	"github.com/Shougo/goda-skk.vim/engine"
 )
 
 // Reuse the test executable as lsof, without depending on a system shell.
@@ -33,7 +32,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func TestYaskkservRunning(t *testing.T) {
+func TestSkkServerRunning(t *testing.T) {
 	for _, tc := range []struct {
 		name, output string
 		exit         int
@@ -41,6 +40,9 @@ func TestYaskkservRunning(t *testing.T) {
 	}{
 		{"yaskkserv", "p123\ncyaskkserv\n", 0, true},
 		{"yaskkserv2", "p123\ncyaskkserv2\n", 0, true},
+		{"AzooKey", "p123\ncazoo-key-skkserv\n", 0, true},
+		{"AzooKey truncated", "p123\ncazoo-key-\n", 0, true},
+		{"similarly named listener", "p123\ncazoo-key-tool\ncyaskkserv-helper\n", 0, false},
 		{"different server", "p123\ncpython\n", 0, false},
 		{"not a command field", "p123\nn/tmp/yaskkserv\n", 0, false},
 		{"no listener", "", 1, false},
@@ -56,20 +58,20 @@ func TestYaskkservRunning(t *testing.T) {
 			t.Setenv("GODA_TEST_LSOF", "1")
 			t.Setenv("GODA_TEST_LSOF_OUTPUT", tc.output)
 			t.Setenv("GODA_TEST_LSOF_EXIT", strconv.Itoa(tc.exit))
-			if got := yaskkservRunning(context.Background(), path); got != tc.want {
+			if got := skkServerRunning(context.Background(), path); got != tc.want {
 				t.Fatalf("detected %v, want %v", got, tc.want)
 			}
 		})
 	}
 	t.Run("missing lsof", func(t *testing.T) {
-		if yaskkservRunning(context.Background(), filepath.Join(t.TempDir(), "missing")) {
+		if skkServerRunning(context.Background(), filepath.Join(t.TempDir(), "missing")) {
 			t.Fatal("missing executable enabled server")
 		}
 	})
 	t.Run("cancelled detection", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if yaskkservRunning(ctx, "/bin/sh") {
+		if skkServerRunning(ctx, "/bin/sh") {
 			t.Fatal("cancelled detection enabled server")
 		}
 	})
@@ -87,16 +89,16 @@ func localDictionary(t *testing.T) *engine.Jisyo {
 
 func TestSelectDictionary(t *testing.T) {
 	local := localDictionary(t)
-	if got := selectDictionary(local, false); got != local {
+	if got := selectDictionary(local, false, skkServerAddr); got != local {
 		t.Fatal("stopped server must select only the local dictionary")
 	}
-	got, ok := selectDictionary(local, true).(*serverOrLocal)
+	got, ok := selectDictionary(local, true, skkServerAddr).(*serverOrLocal)
 	if !ok || got.local != local || got.server == nil {
 		t.Fatal("running server must select a single server/fallback dictionary")
 	}
 }
 
-// A local EUC-JP SKK protocol fixture. It never contacts the user's daemon or
+// A local UTF-8 SKK protocol fixture. It never contacts the user's daemon or
 // external dictionaries, and can close existing connections or stop responding.
 type fakeServer struct {
 	ln      net.Listener
@@ -202,10 +204,7 @@ func (s *fakeServer) stop() {
 
 func testDictionary(t *testing.T, s *fakeServer) *serverOrLocal {
 	t.Helper()
-	d := &serverOrLocal{
-		server: skkserv.New(skkserv.Params{Addr: s.ln.Addr().String(), Encoding: "utf-8", Timeout: 100 * time.Millisecond}),
-		local:  localDictionary(t),
-	}
+	d := selectDictionary(localDictionary(t), true, s.ln.Addr().String()).(*serverOrLocal)
 	t.Cleanup(func() { d.Close() })
 	return d
 }

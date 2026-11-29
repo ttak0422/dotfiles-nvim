@@ -15,9 +15,11 @@ import (
 // Filled by Nix so detection does not depend on the editor's PATH.
 var lsof = "lsof"
 
+const skkServerAddr = "127.0.0.1:1178"
+
 // Like v2, choose once when the input method starts. Restrict lsof to listeners:
 // an unrelated client connected to port 1178 must not enable the server source.
-func yaskkservRunning(ctx context.Context, executable string) bool {
+func skkServerRunning(ctx context.Context, executable string) bool {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, executable,
@@ -26,19 +28,25 @@ func yaskkservRunning(ctx context.Context, executable string) bool {
 		return false
 	}
 	for line := range strings.SplitSeq(string(out), "\n") {
-		if strings.HasPrefix(line, "cyaskkserv") {
+		name, isCommand := strings.CutPrefix(line, "c")
+		if !isCommand {
+			continue
+		}
+		// lsof can truncate command names to nine characters (azoo-key-).
+		if name == "yaskkserv" || name == "yaskkserv2" ||
+			(len(name) >= len("azoo-key-") && strings.HasPrefix("azoo-key-skkserv", name)) {
 			return true
 		}
 	}
 	return false
 }
 
-func selectDictionary(local engine.Dictionary, serverRunning bool) engine.Dictionary {
+func selectDictionary(local engine.Dictionary, serverRunning bool, addr string) engine.Dictionary {
 	if !serverRunning {
 		return local
 	}
 	return &serverOrLocal{
-		server: skkserv.New(skkserv.Params{Addr: "127.0.0.1:1178", Encoding: "utf-8"}),
+		server: skkserv.New(skkserv.Params{Addr: addr, Encoding: "utf-8"}),
 		local:  local,
 	}
 }
