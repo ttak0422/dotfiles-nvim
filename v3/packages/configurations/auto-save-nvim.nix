@@ -27,7 +27,9 @@ with sources;
     ## 出典
     [固定リビジョンの README](https://github.com/pocco81/auto-save.nvim/blob/979b6c82f60cfa80f4cf437d77446d0ded0addf0/README.md)
   '';
-  plugin = sources.auto-save-nvim;
+  plugin = sources.auto-save-nvim.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../support/auto-save-quiet.patch ];
+  });
   config = luaConfig (
     # lua
     ''
@@ -35,6 +37,7 @@ with sources;
       require("auto-save").setup({
         events = { "InsertLeave", "TextChanged" },
         debounce_delay = 500,
+        execution_message = { message = false, dim = 0 },
         condition = function(buf)
           return vim.fn.getbufvar(buf, "&modifiable") == 1
             and targets[vim.fn.getbufvar(buf, "&filetype")] == true
