@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Shougo/goda-skk.vim/dictionary/skkserv"
 	"github.com/Shougo/goda-skk.vim/engine"
@@ -52,8 +54,8 @@ func selectDictionary(local engine.Dictionary, serverRunning bool, addr string) 
 }
 
 // Keep one source in engine.Config: Goda would otherwise merge both dictionaries
-// on every lookup. A healthy server's empty answer stays empty; only a transport
-// failure uses the local dictionary. The upstream client reconnects automatically.
+// on every lookup. A healthy server's empty answer stays empty; only an unavailable server or
+// invalid UTF-8 output uses the local dictionary. The upstream client reconnects automatically.
 type serverOrLocal struct {
 	// Keep the availability check and request atomic across completion/input.
 	mu     sync.Mutex
@@ -78,7 +80,7 @@ func (d *serverOrLocal) Lookup(ctx context.Context, typ engine.HenkanType, word 
 	// Lookup alone returns an empty, successful answer during that cooldown,
 	// which would incorrectly skip the fallback after a failed connection.
 	if err := d.server.Init(ctx); err == nil {
-		if candidates, err := d.server.Lookup(ctx, typ, word); err == nil {
+		if candidates, err := d.server.Lookup(ctx, typ, word); err == nil && validCandidates(candidates) {
 			return candidates, nil
 		}
 	}
@@ -89,11 +91,21 @@ func (d *serverOrLocal) Complete(ctx context.Context, prefix string) ([]engine.E
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err := d.server.Init(ctx); err == nil {
-		if entries, err := d.server.Complete(ctx, prefix); err == nil {
+		if entries, err := d.server.Complete(ctx, prefix); err == nil && !slices.ContainsFunc(entries, invalidEntry) {
 			return entries, nil
 		}
 	}
 	return d.local.Complete(ctx, prefix)
+}
+
+// Goda's UTF-8 transport does not validate the decoded string. An old
+// listener returning EUC-JP must not feed invalid bytes to the editor.
+func validCandidates(candidates []string) bool {
+	return !slices.ContainsFunc(candidates, func(s string) bool { return !utf8.ValidString(s) })
+}
+
+func invalidEntry(entry engine.Entry) bool {
+	return !utf8.ValidString(entry.Word) || !validCandidates(entry.Candidates)
 }
 
 func (d *serverOrLocal) Close() error {

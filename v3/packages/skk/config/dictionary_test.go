@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Shougo/goda-skk.vim/engine"
+	"golang.org/x/text/encoding/japanese"
 )
 
 // Reuse the test executable as lsof, without depending on a system shell.
@@ -101,13 +102,14 @@ func TestSelectDictionary(t *testing.T) {
 // A local UTF-8 SKK protocol fixture. It never contacts the user's daemon or
 // external dictionaries, and can close existing connections or stop responding.
 type fakeServer struct {
-	ln      net.Listener
-	entries map[string]string
-	stall   atomic.Bool
-	mu      sync.Mutex
-	conns   map[net.Conn]bool
-	closed  bool
-	wg      sync.WaitGroup
+	ln          net.Listener
+	entries     map[string]string
+	stall       atomic.Bool
+	legacyReply atomic.Bool
+	mu          sync.Mutex
+	conns       map[net.Conn]bool
+	closed      bool
+	wg          sync.WaitGroup
 }
 
 func startServer(t *testing.T, addr string) *fakeServer {
@@ -185,6 +187,13 @@ func (s *fakeServer) serve(conn net.Conn) {
 			slices.Sort(words)
 			answer = "1/" + strings.Join(words, "/") + "/"
 		}
+		if s.legacyReply.Load() && cmd[0] == '1' {
+			var err error
+			answer, err = japanese.EUCJP.NewEncoder().String(answer)
+			if err != nil {
+				return
+			}
+		}
 		if _, err := conn.Write([]byte(answer + "\n")); err != nil {
 			return
 		}
@@ -238,6 +247,23 @@ func TestServerDoesNotMergeLocalCandidates(t *testing.T) {
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("empty server completion included local entries: %v, %v", entries, err)
 	}
+}
+
+func TestLegacyNonUTF8CandidatesFallBackWithoutPoisoningTheConnection(t *testing.T) {
+	s := startServer(t, "127.0.0.1:0")
+	d := testDictionary(t, s)
+	s.legacyReply.Store(true)
+	assertLookup(t, d, "かんじ", []string{"幹字"})
+	entries, err := d.Complete(context.Background(), "かん")
+	want := []engine.Entry{
+		{Word: "かんじ", Candidates: []string{"幹字"}},
+		{Word: "かんたん", Candidates: []string{"簡単"}},
+	}
+	if err != nil || !reflect.DeepEqual(entries, want) {
+		t.Fatalf("completion with invalid candidates: %v, %v; want %v", entries, err, want)
+	}
+	s.legacyReply.Store(false)
+	assertLookup(t, d, "かんじ", []string{"漢字", "感じ"})
 }
 
 func TestServerGoneBeforeInitialization(t *testing.T) {
