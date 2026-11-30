@@ -23,7 +23,11 @@ let
             -- Keep the real lazy loader, commands and pickers; isolate daemon IO.
             module.list = function() return { "fixture/test session" } end
             module.open = function(name, argv) _G.pterm_created = { name, argv } end
-            module.kill = function(name) _G.pterm_killed = name end
+            module.kill = function() error("The picker must not use recursive kill") end
+            module.kill_exact = function(name)
+              _G.pterm_killed = name
+              return not _G.pterm_kill_failed
+            end
             module.is_connected = function() return false end
             module.display_name = function(name) return name end
             module.full_text_ansi = function() return "fixture grep line" end
@@ -99,8 +103,14 @@ let
         assert(vim.wait(3000, function() return prompted end, 10))
         assert(not _G.pterm_killed and vim.api.nvim_get_current_buf() == prompt)
         vim.fn.confirm = function() return 1 end
+        _G.pterm_kill_failed = true
         close()
         assert(vim.wait(3000, function() return _G.pterm_killed == "fixture/test session" end, 10))
+        assert(vim.api.nvim_get_current_buf() == prompt, "failed kill must leave the picker open")
+        _G.pterm_killed, _G.pterm_kill_failed = nil, nil
+        close()
+        assert(vim.wait(3000, function() return _G.pterm_killed == "fixture/test session" end, 10))
+        assert(vim.api.nvim_get_current_buf() ~= prompt, "successful kill must close the picker")
         vim.fn.confirm = confirm
         for _, command in ipairs({ "grep", "sessions" }) do
           assert(vim.tbl_contains(vim.fn.getcompletion("Telescope pterm ", "cmdline"), command))
@@ -118,7 +128,7 @@ in
     `<Leader>ft` は `:Telescope pterm sessions`、`<Leader>fT` は `:Telescope pterm grep` を開く。
     pterm のセッション一覧、worktab、Track のタイトル・本文検索では、`<C-o>` で候補ではなく入力欄を使う。
     pterm では `name command args...` も使える。worktab と pterm のセッション一覧では `<C-x>` で選択中の項目を閉じる。
-    pterm のセッション終了は実行中のプロセスも止めるので確認を表示する。
+    pterm では選択したセッションとその実行中のプロセスだけを終了し、子セッションは残す。
 
     通常の files / grep では登録済みの子 worktree を除外する（選択中の worktree 自体は検索可能）。
     `<Leader>fw` / `:TelescopeWorktrees` は `git gtr list --porcelain` から選択し、Enter でファイル検索する。候補がない場合は入力したブランチ名で `git gtr new --yes` を実行し、作成先のファイル検索を開く（空入力は閉じる）。cwd の切替は既存の project.nvim によるファイル選択時の自動移動に任せる。
