@@ -26,14 +26,14 @@ with sources;
     Neovim 0.12 以降と `require("vim._core.ui2").enable({})` による ui2 の有効化。README は `cmdheight=0` を推奨する。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/rachartier/tiny-cmdline.nvim/blob/ac9c6557c66da6308eb523643df8778f3cbe652f/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/rachartier/tiny-cmdline.nvim/blob/b6bb66ee46421b7965cbc961c9fae89310a87bd1/README.md)
   '';
   config = luaConfig (
     # lua
     ''
       local cmdline = require("tiny-cmdline")
       cmdline.setup({
-        on_reposition = cmdline.adapters.blink,
+        -- Keep search prompts centered as well as Ex commands.
         native_types = {},
       })
     ''
