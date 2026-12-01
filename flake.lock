@@ -682,11 +682,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795961438,
-        "narHash": "sha256-fpoRvk+uiJEmosf0jrsKeWVVskgOjpBrJW7WUW5L71M=",
+        "lastModified": 1796143133,
+        "narHash": "sha256-TFkjYK0U4BvKAWpQnTcF6ugWWtgTxYMKubexX+Wxd2w=",
         "owner": "ttak0422",
         "repo": "slackbuf.nvim",
-        "rev": "9a53c5336ad5407e2f0bc980a10a2cdd6a5fe3a7",
+        "rev": "6f43ff50a7bfbf307e05ff89c22bffc8e309a36c",
         "type": "github"
       },
       "original": {
