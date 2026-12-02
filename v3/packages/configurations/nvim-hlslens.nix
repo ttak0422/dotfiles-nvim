@@ -15,7 +15,7 @@ with sources;
     検索の一致情報を仮想テキストなどで表示し、検索位置を見つけやすくするプラグイン。
 
     ## 主な機能
-    - 移動やインクリメンタル検索に応じて一致情報を更新。
+    - 検索確定後や移動時に一致情報を更新。入力中のプレビューは Neovim 標準の incsearch を使う。
     - 表示スタイルとハイライトの調整。
 
     ## 使い方
@@ -31,7 +31,8 @@ with sources;
   config = luaConfig (
     # lua
     ''
-      require("hlslens").setup()
+      -- Leave prompt-time searching to Neovim: hlslens can restore a stale cursor.
+      require("hlslens").setup({ enable_incsearch = false })
     ''
   );
 }
