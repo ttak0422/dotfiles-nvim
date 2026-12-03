@@ -263,7 +263,7 @@ in
             send(nvim, "<C-j>ai")
             wait(nvim, lambda: query() == "あい", "type kana in Telescope")
             send(nvim, "<CR>")
-            wait(nvim, lambda: nvim.eval("get(g:, 'skk_test_submitted', '')") == "あい",
+            wait(nvim, lambda: nvim.vars.get("skk_test_submitted", "") == "あい",
                  "Enter passes the intact query to Telescope's default action")
 
             open_picker(True)
@@ -272,9 +272,9 @@ in
             candidate = query().removeprefix("▼")
             send(nvim, "<CR>")
             wait(nvim, lambda: query() == candidate, "first Enter confirms conversion")
-            assert nvim.eval("get(g:, 'skk_test_submitted', '')") == ""
+            assert nvim.vars.get("skk_test_submitted", "") == ""
             send(nvim, "<CR>")
-            wait(nvim, lambda: nvim.eval("get(g:, 'skk_test_submitted', '')") == candidate,
+            wait(nvim, lambda: nvim.vars.get("skk_test_submitted", "") == candidate,
                  "second Enter runs the picker's custom mapping")
 
             nvim.exec_lua("""
@@ -286,7 +286,7 @@ in
             """)
             wait(nvim, lambda: nvim.eval("mode()") == "i", "open native prompt")
             send(nvim, "<C-j>ai<CR>")
-            wait(nvim, lambda: nvim.eval("get(g:, 'skk_test_submitted', '')") == "あい",
+            wait(nvim, lambda: nvim.vars.get("skk_test_submitted", "") == "あい",
                  "Enter runs a native prompt with no mapping")
         finally:
             stop(nvim)
