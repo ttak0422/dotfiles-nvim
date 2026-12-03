@@ -47,11 +47,7 @@ lib.mapAttrs' buildPlugin sources
   };
 
   # Native packages use the pinned v3 inputs.
-  inherit (inputs'.v3-pterm.packages) pterm-daemon;
-  # Drop this backport once upstream includes pterm commit 3830472.
-  pterm = inputs'.v3-pterm.packages.pterm.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./support/pterm-winbar-height.patch ];
-  });
+  inherit (inputs'.v3-pterm.packages) pterm pterm-daemon;
   inherit (inputs'.v3-meian.packages) meian;
   inherit (inputs'.v3-slackbuf.packages) slackbuf;
   inherit (inputs'.v3-track.packages) track track-cli;
