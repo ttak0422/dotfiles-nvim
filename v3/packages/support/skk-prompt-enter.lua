@@ -41,6 +41,12 @@ vim.api.nvim_create_autocmd("User", {
     vim.keymap.set("i", enter, function()
       local handle = vim.fn["goda_skk#handle"]
       local state = vim.g["goda_skk#state"] or {}
+      -- The prompt mapping can survive an SKK reset during asynchronous preview.
+      -- With no active composition, Enter still belongs to the picker.
+      if not vim.g["goda_skk#enabled"] or state.phase == nil or state.phase == "" then
+        vim.api.nvim_feedkeys(keys, flags, false)
+        return
+      end
       if state.phase ~= "input" then
         handle("handleKey", { "<cr>" })
         return

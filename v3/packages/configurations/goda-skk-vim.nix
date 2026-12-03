@@ -266,6 +266,17 @@ in
             wait(nvim, lambda: nvim.vars.get("skk_test_submitted", "") == "あい",
                  "Enter passes the intact query to Telescope's default action")
 
+            open_picker(False)
+            send(nvim, "<C-j>qtesuto")
+            wait(nvim, lambda: query() == "テスト", "type katakana in Telescope")
+            # Reproduce the reset seen during the async preview: the input
+            # phase is empty but the prompt's local Enter map is still active.
+            nvim.exec_lua('vim.g["goda_skk#state"] = { phase = "", henkanFeed = "" }')
+            assert nvim.eval('maparg("<CR>", "i", 0, 1).desc') == "Confirm SKK or submit prompt"
+            send(nvim, "<CR>")
+            wait(nvim, lambda: nvim.vars.get("skk_test_submitted", "") == "テスト",
+                 "Enter still selects the result after the SKK input state resets")
+
             open_picker(True)
             send(nvim, "<C-j>Kanji<Space>")
             wait(nvim, lambda: query().startswith("▼"), "start candidate conversion in Telescope")
