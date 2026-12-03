@@ -17,6 +17,7 @@ in
       vim.keymap.set({ "i", "c", "t" }, "<C-j>", "<Plug>(goda-skk-enable)", {
         silent = true, desc = "Enable Goda SKK",
       })
+      ${builtins.readFile ../support/skk-prompt-enter.lua}
       local group = vim.api.nvim_create_augroup("GodaSkkFocus", { clear = true })
       vim.api.nvim_create_autocmd("FocusGained", {
         group = group,
@@ -223,7 +224,74 @@ in
         finally:
             stop(nvim)
 
-        print("Goda SKK: insert, conversion, cycling, learning/restart, jk, command-line, terminal and focus reset passed")
+        nvim = start()
+        try:
+            nvim.exec_lua("""
+              require("telescope")
+              _G.skk_test_picker = function(custom_enter)
+                vim.g.skk_test_submitted = nil
+                require("telescope.pickers").new({}, {
+                  prompt_title = "SKK test",
+                  finder = require("telescope.finders").new_table({ results = { "あい", "漢字" } }),
+                  sorter = require("telescope.config").values.generic_sorter({}),
+                  attach_mappings = function(buf, map)
+                    local actions = require("telescope.actions")
+                    local function finish()
+                      vim.g.skk_test_submitted = require("telescope.actions.state").get_current_line()
+                      actions.close(buf)
+                    end
+                    if custom_enter then
+                      map("i", "<CR>", finish)
+                    else
+                      actions.select_default:replace(finish)
+                    end
+                    return true
+                  end,
+                }):find()
+              end
+            """)
+
+            def open_picker(custom_enter):
+                nvim.exec_lua("_G.skk_test_picker(...)", custom_enter)
+                wait(nvim, lambda: nvim.eval("&filetype") == "TelescopePrompt"
+                     and nvim.eval("mode()") == "i", "open Telescope prompt")
+
+            def query():
+                return nvim.exec_lua('return require("telescope.actions.state").get_current_line()')
+
+            open_picker(False)
+            send(nvim, "<C-j>ai")
+            wait(nvim, lambda: query() == "あい", "type kana in Telescope")
+            send(nvim, "<CR>")
+            wait(nvim, lambda: nvim.eval("get(g:, 'skk_test_submitted', '')") == "あい",
+                 "Enter passes the intact query to Telescope's default action")
+
+            open_picker(True)
+            send(nvim, "<C-j>Kanji<Space>")
+            wait(nvim, lambda: query().startswith("▼"), "start candidate conversion in Telescope")
+            candidate = query().removeprefix("▼")
+            send(nvim, "<CR>")
+            wait(nvim, lambda: query() == candidate, "first Enter confirms conversion")
+            assert nvim.eval("get(g:, 'skk_test_submitted', '')") == ""
+            send(nvim, "<CR>")
+            wait(nvim, lambda: nvim.eval("get(g:, 'skk_test_submitted', '')") == candidate,
+                 "second Enter runs the picker's custom mapping")
+
+            nvim.exec_lua("""
+              vim.cmd.enew()
+              vim.bo.buftype = "prompt"
+              vim.fn.prompt_setprompt(0, "> ")
+              vim.fn.prompt_setcallback(0, function(line) vim.g.skk_test_submitted = line end)
+              vim.cmd.startinsert()
+            """)
+            wait(nvim, lambda: nvim.eval("mode()") == "i", "open native prompt")
+            send(nvim, "<C-j>ai<CR>")
+            wait(nvim, lambda: nvim.eval("get(g:, 'skk_test_submitted', '')") == "あい",
+                 "Enter runs a native prompt with no mapping")
+        finally:
+            stop(nvim)
+
+        print("Goda SKK: insert, conversion, cycling, learning/restart, jk, command-line, terminal, focus and prompts passed")
       '';
     in
     pkgs.runCommand "skk-input" { } ''
