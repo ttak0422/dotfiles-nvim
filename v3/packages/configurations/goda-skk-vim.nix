@@ -224,6 +224,11 @@ in
         finally:
             stop(nvim)
 
+        # Seed an exact candidate independently of the system SKK dictionary.
+        user_dict.write_text(
+            ";; okuri-ari entries.\n;; okuri-nasi entries.\nてすと /テスト/\n",
+            encoding="utf-8",
+        )
         nvim = start()
         try:
             nvim.exec_lua("""
@@ -232,7 +237,7 @@ in
                 vim.g.skk_test_submitted = nil
                 require("telescope.pickers").new({}, {
                   prompt_title = "SKK test",
-                  finder = require("telescope.finders").new_table({ results = { "あい", "漢字" } }),
+                  finder = require("telescope.finders").new_table({ results = { "あい", "漢字", "テスト" } }),
                   sorter = require("telescope.config").values.generic_sorter({}),
                   attach_mappings = function(buf, map)
                     local actions = require("telescope.actions")
@@ -287,6 +292,30 @@ in
             send(nvim, "<CR>")
             wait(nvim, lambda: nvim.vars.get("skk_test_submitted", "") == candidate,
                  "second Enter runs the picker's custom mapping")
+
+            open_picker(False)
+            send(nvim, "<C-j>Tesuto<Space>")
+            wait(nvim, lambda: query() == "▼テスト", "convert the reading to the test candidate")
+            # Goda replays these hooks when nested dictionary registration returns.
+            nvim.exec_lua("""
+              for _, pattern in ipairs({ "goda-skk-enable-pre", "goda-skk-enable-post" }) do
+                vim.api.nvim_exec_autocmds("User", { pattern = pattern })
+              end
+              assert(vim.fn.maparg("<Plug>(dotfiles-skk-prompt-enter)", "i", false, true).desc
+                == "telescope|select_default", "do not replace the original mapping with our wrapper")
+            """)
+            send(nvim, "<CR>")
+            wait(nvim, lambda: query() == "テスト", "Enter confirms the converted candidate")
+            assert nvim.vars.get("skk_test_submitted", "") == ""
+            for _ in range(2):
+                send(nvim, "l")
+                wait(nvim, lambda: not nvim.call("goda_skk#is_enabled"), "return to ASCII")
+                send(nvim, "<C-j>")
+                wait(nvim, lambda: nvim.call("goda_skk#is_enabled"), "re-enter kana mode")
+                assert query() == "テスト"
+            send(nvim, "<CR>")
+            wait(nvim, lambda: nvim.vars.get("skk_test_submitted", "") == "テスト",
+                 "Enter selects the converted text after switching modes")
 
             nvim.exec_lua("""
               vim.cmd.enew()
