@@ -3,7 +3,15 @@
 local enter = "<CR>"
 local prompt_enter = "<Plug>(dotfiles-skk-prompt-enter)"
 local pending
+local installed = {}
 local group = vim.api.nvim_create_augroup("GodaSkkPromptEnter", { clear = true })
+
+vim.api.nvim_create_autocmd("BufWipeout", {
+  group = group,
+  callback = function(ev)
+    installed[ev.buf] = nil
+  end,
+})
 
 vim.api.nvim_create_autocmd("User", {
   group = group,
@@ -11,7 +19,15 @@ vim.api.nvim_create_autocmd("User", {
   callback = function()
     pending = nil
     if vim.bo.buftype == "prompt" and vim.api.nvim_get_mode().mode:sub(1, 1) == "i" then
-      pending = { buf = vim.api.nvim_get_current_buf(), map = vim.fn.maparg(enter, "i", false, true) }
+      local buf = vim.api.nvim_get_current_buf()
+      local map = vim.fn.maparg(enter, "i", false, true)
+      local previous = installed[buf]
+      -- Goda can rerun these hooks after nested input or while a stale
+      -- buffer-local handler is still installed. Never wrap our own handler.
+      if previous and map.callback == previous.callback then
+        map = previous.original
+      end
+      pending = { buf = buf, map = map }
     end
   end,
 })
@@ -30,15 +46,17 @@ vim.api.nvim_create_autocmd("User", {
     if next(saved.map) then
       -- mapset preserves callbacks and mapping flags, including expression
       -- and recursive mappings. Goda removes the alias when restoring maps.
-      saved.map.lhs = prompt_enter
-      saved.map.lhsraw = vim.keycode(prompt_enter)
-      saved.map.lhsrawalt = nil
-      saved.map.buffer = 1
-      vim.fn.mapset("i", false, saved.map)
-      keys, flags = saved.map.lhsraw, "mi"
+      local alias = vim.tbl_extend("force", saved.map, {
+        lhs = prompt_enter,
+        lhsraw = vim.keycode(prompt_enter),
+        buffer = 1,
+      })
+      alias.lhsrawalt = nil
+      vim.fn.mapset("i", false, alias)
+      keys, flags = alias.lhsraw, "mi"
     end
 
-    vim.keymap.set("i", enter, function()
+    local function submit()
       local handle = vim.fn["goda_skk#handle"]
       local state = vim.g["goda_skk#state"] or {}
       -- The prompt mapping can survive an SKK reset during asynchronous preview.
@@ -54,6 +72,8 @@ vim.api.nvim_create_autocmd("User", {
       -- Queue the prompt action behind any pending romaji Goda commits.
       vim.api.nvim_feedkeys(keys, flags, false)
       handle("kakutei")
-    end, { buffer = saved.buf, nowait = true, desc = "Confirm SKK or submit prompt" })
+    end
+    installed[saved.buf] = { original = saved.map, callback = submit }
+    vim.keymap.set("i", enter, submit, { buffer = saved.buf, nowait = true, desc = "Confirm SKK or submit prompt" })
   end,
 })
