@@ -185,7 +185,6 @@ in
           { "<Leader>fT", "<Cmd>Telescope pterm grep<CR>", " terminal grep" },
           { "<Leader>fn", "<Cmd>NeorgFuzzySearch<CR>", " fuzzy search" },
           { "<Leader>fN", "<Cmd>NeorgFindFile<CR>", " find file" },
-          -- { "<Leader>G", "<Cmd>Gitu<CR>", " client" },
           { "<Leader>G", "<Cmd>lua require('glyph').open()<CR>", " Glyph" },
           { "<Leader>go", "<Cmd>TracePR<CR>", " open PR" },
           { "<Leader>N", "<Cmd>Neorg<CR>", " enter" },

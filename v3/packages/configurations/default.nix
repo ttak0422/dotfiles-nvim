@@ -272,7 +272,6 @@ let
     buffer = load ./editor-buffer.nix;
     cmdline = load ./editor-cmdline.nix;
     editing = load ./editor-editing.nix;
-    # gitu = load ./editor-gitu.nix;
     options = load ./editor-options.nix;
     terminal = load ./editor-terminal.nix;
     windows = load ./editor-windows.nix;
