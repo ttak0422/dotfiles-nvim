@@ -518,6 +518,7 @@
         "nixpkgs-stable": "nixpkgs-stable",
         "skk-dict": "skk-dict",
         "systems": "systems",
+        "v3-glyph": "v3-glyph",
         "v3-mcp-hub": "v3-mcp-hub",
         "v3-meian": "v3-meian",
         "v3-mimori": "v3-mimori",
@@ -572,6 +573,26 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "v3-glyph": {
+      "inputs": {
+        "nixpkgs": [
+          "v3-nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796572139,
+        "narHash": "sha256-l3nnoGIgbCWAvcxYD2at+Z+oiuQ6zaxE7iEskQ+1NhI=",
+        "owner": "ttak0422",
+        "repo": "glyph.nvim",
+        "rev": "3812812894627f6f4317448f4e186755be8a69e8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ttak0422",
+        "repo": "glyph.nvim",
         "type": "github"
       }
     },

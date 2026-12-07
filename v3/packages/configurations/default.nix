@@ -154,6 +154,13 @@ let
     scope-nvim = load ./scope-nvim.nix;
     sfcc-nvim = load ./sfcc-nvim.nix;
     showkeys = load ./showkeys.nix;
+    glyph = {
+      plugin = sources.glyph;
+      dependPlugins = [ definitions.goda-skk-vim ];
+      lazy = true;
+      onModules = [ "glyph" ];
+      config = ''require("glyph").setup()'';
+    };
     slackbuf = {
       plugin = sources.slackbuf;
       dependPlugins = [ definitions.goda-vim definitions.telescope-nvim ];
@@ -265,7 +272,7 @@ let
     buffer = load ./editor-buffer.nix;
     cmdline = load ./editor-cmdline.nix;
     editing = load ./editor-editing.nix;
-    gitu = load ./editor-gitu.nix;
+    # gitu = load ./editor-gitu.nix;
     options = load ./editor-options.nix;
     terminal = load ./editor-terminal.nix;
     windows = load ./editor-windows.nix;

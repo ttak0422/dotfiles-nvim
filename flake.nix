@@ -50,6 +50,11 @@
       inputs.nixpkgs-stable.follows = "nixpkgs-stable";
     };
 
+    v3-glyph = {
+      url = "github:ttak0422/glyph.nvim";
+      inputs.nixpkgs.follows = "v3-nixpkgs";
+    };
+
     v3-mcp-hub = {
       url = "github:ravitemer/mcp-hub";
       inputs.nixpkgs.follows = "nixpkgs-stable";
