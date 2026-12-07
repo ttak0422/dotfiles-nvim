@@ -48,7 +48,6 @@ with sources;
       -- Bypass its terminal callbacks instead: a TUI has already consumed `j`.
       -- Consult only the live, cached pterm context; never load pterm here.
       local ignored_foregrounds = {
-        gitu = true,
         tig = true,
         [".tig-wrapped"] = true, -- Nixpkgs wrapper target
       }
@@ -64,12 +63,7 @@ with sources;
             local context = type(pterm) == "table"
               and type(pterm.buffer_context) == "function"
               and pterm.buffer_context(bufnr)
-            local owned_gitu = vim.b[bufnr].gitu_pterm_session
-            local passthrough = (type(owned_gitu) == "string"
-                and type(pterm) == "table"
-                and type(pterm.is_connected) == "function"
-                and pterm.is_connected(owned_gitu))
-              or (type(context) == "table" and ignored_foregrounds[context.foreground] == true)
+            local passthrough = type(context) == "table" and ignored_foregrounds[context.foreground] == true
             local previous = previous_terminal_key
             previous_terminal_key = { bufnr = bufnr, passthrough = passthrough }
             if passthrough then
@@ -99,7 +93,10 @@ with sources;
     script = ''
       -- Exercise the real pinned callbacks, intercepting their terminal side effects.
       -- The separate embedded-terminal smoke test also verifies delivered bytes/modes.
-      assert(not package.loaded.pterm, "the terminal guard must not eagerly load pterm")
+      -- The full profile may already have loaded pterm independently.
+      -- Isolate the missing-module case before exercising the key callbacks.
+      local loaded_pterm = package.loaded.pterm
+      package.loaded.pterm = nil
       local function maps(mode)
         local result = {}
         for _, mapping in ipairs(vim.api.nvim_get_keymap(mode)) do
@@ -136,14 +133,14 @@ with sources;
         end,
       }
       vim.bo.filetype = "unrelated" -- bypass does not inspect or change filetype
-      for _, executable in ipairs({ "gitu", "tig", ".tig-wrapped" }) do
+      for _, executable in ipairs({ "tig", ".tig-wrapped" }) do
         foreground = executable
         clear()
         assert(press("j") == "j" and press("k") == "k")
         assert(#emitted == 0, executable .. " bypass must not send Backspace or escape")
         assert(vim.bo.filetype == "unrelated")
       end
-      for _, executable in ipairs({ "gitu-helper", "tig-wrapped" }) do
+      for _, executable in ipairs({ "tig-wrapped" }) do
         foreground = executable
         escape_pair() -- similarly named executables are not excluded
       end
@@ -170,7 +167,7 @@ with sources;
       insert.k.callback()
       assert(#emitted == 1, "insert jk must still use its original escape action")
       vim.api.nvim_feedkeys = original_feedkeys
-      package.loaded.pterm = nil
+      package.loaded.pterm = loaded_pterm
     '';
   };
 }

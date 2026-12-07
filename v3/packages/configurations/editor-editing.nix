@@ -9,14 +9,12 @@
 with sources;
 {
   config = luaConfig (
+    # Keep the old nested-Git-editor workaround for reference only.
     # lua
     ''
-      vim.cmd([=[
-      cabbrev <expr> wq getcmdtype() .. getcmdline() ==# ":wq" && &ft == "gitcommit" ? "w \| b#" : "wq"
-      ]=])
-    ''
-    # lua
-    + ''
+      -- vim.cmd([=[
+      -- cabbrev <expr> wq getcmdtype() .. getcmdline() ==# ":wq" && &ft == "gitcommit" ? "w \| b#" : "wq"
+      -- ]=])
       vim.cmd([=[
         au FileType * setlocal formatoptions-=ro
         au WinEnter * checktime
