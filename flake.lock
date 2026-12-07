@@ -583,11 +583,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796572139,
-        "narHash": "sha256-l3nnoGIgbCWAvcxYD2at+Z+oiuQ6zaxE7iEskQ+1NhI=",
+        "lastModified": 1796659623,
+        "narHash": "sha256-bbR7u8IOknIbfjOoIG45hb+N/YetTZ+R0cbSkILXXic=",
         "owner": "ttak0422",
         "repo": "glyph.nvim",
-        "rev": "3812812894627f6f4317448f4e186755be8a69e8",
+        "rev": "d4a2e79b63414eefe08fc88854137679b275477f",
         "type": "github"
       },
       "original": {
