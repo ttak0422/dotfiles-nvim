@@ -48,10 +48,16 @@ let
   editorWrapperWait = pkgs.writeShellScript "nvim-editor-open-wait" ''
     exec "${editorWrapper}" --wait "$@"
   '';
+  gitEditorNvr = pkgs.writeShellApplication {
+    name = "nvim-git-editor";
+    runtimeInputs = [ pkgs.neovim-remote pkgs.coreutils ];
+    text = builtins.readFile ./git-editor.sh;
+  };
   files =
     import ./after/ftplugin.nix { inherit pkgs; }
     // import ./after/lsp.nix { inherit pkgs; }
-    // import ./after/ftdetect.nix { inherit nginxPlugin; };
+    // import ./after/ftdetect.nix { inherit nginxPlugin; }
+    // { "lua/v3-git-editor.lua" = builtins.readFile ./git-editor.lua; };
   runtime = pkgs.linkFarm "nvim-v3-core-runtime" (
     pkgs.lib.mapAttrsToList (name: text: {
       inherit name;
@@ -75,7 +81,11 @@ in
     for _, name in ipairs({ "EDITOR", "VISUAL", "TIG_EDITOR" }) do
       vim.env[name] = vim.g._editor_open_cmd
     end
-    vim.env.GIT_EDITOR = vim.g._editor_open_cmd_wait
+    if vim.env.NVIM_V3_GIT_EDITOR == "nvr" then
+      vim.env.GIT_EDITOR = vim.fn.shellescape("${gitEditorNvr}/bin/nvim-git-editor")
+    else
+      vim.env.GIT_EDITOR = vim.g._editor_open_cmd_wait
+    end
     -- Match v2: the first UI selection activates the configured Telescope picker.
     local function lazy_ui_select(...)
       require("telescope")
@@ -255,7 +265,10 @@ in
       the packaged JDK 25 launcher and owned LSP attach helper.
 
       EDITOR, VISUAL and TIG_EDITOR use the existing Neovim server when available;
-      GIT_EDITOR waits for the buffer to close. +N and file:N positions work both
+      GIT_EDITOR waits for the buffer to close. Start with NVIM_V3_GIT_EDITOR=nvr
+      to try explicit acceptance (:wq or :x) and cancellation (:cq or :q!)
+      in the same terminal window. The standard editor is unchanged by default.
+      +N and file:N positions work both
       remotely and in a new editor. Personal ~/config.lua and config-local remain
       enabled, so reproducible checks use an isolated HOME.
 
