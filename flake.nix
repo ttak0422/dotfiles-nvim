@@ -106,7 +106,6 @@
               pkg:
               builtins.elem (lib.getName pkg) [
                 "copilot-language-server"
-                "idea"
                 "intellij-idea"
                 "terraform"
               ];
@@ -199,7 +198,6 @@
               pkg:
               builtins.elem (lib.getName pkg) [
                 "copilot-language-server"
-                "idea"
                 "terraform"
               ];
           };
