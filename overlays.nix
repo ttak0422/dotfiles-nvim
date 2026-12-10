@@ -1,7 +1,6 @@
 { inputs, inputs' }:
 with inputs;
 [
-  nix-filter.overlays.default
   nix-vscode-extensions.overlays.default
   (import ./jvm-runtimes.nix)
   (
