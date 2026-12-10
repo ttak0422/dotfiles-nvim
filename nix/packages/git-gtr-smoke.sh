@@ -2,9 +2,10 @@
 set -eu
 export HOME="$TMPDIR/git-gtr-home"
 export GIT_CONFIG_NOSYSTEM=1
-export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
 unset GTR_WORKTREES_DIR GTR_WORKTREES_PREFIX GTR_DIR
 mkdir -p "$HOME" "$TMPDIR/git-gtr-smoke"
+: > "$GIT_CONFIG_GLOBAL"
 cd "$TMPDIR/git-gtr-smoke"
 git init -q -b main 'repo space'
 cd 'repo space'

@@ -15,10 +15,9 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
-    nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.11";
     systems.url = "github:nix-systems/default";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    nix-filter.url = "github:numtide/nix-filter";
     nix-vscode-extensions = {
       url = "github:nix-community/nix-vscode-extensions";
       inputs.nixpkgs.follows = "nixpkgs-stable";
@@ -107,7 +106,6 @@
               pkg:
               builtins.elem (lib.getName pkg) [
                 "copilot-language-server"
-                "idea"
                 "intellij-idea"
                 "terraform"
               ];
@@ -200,7 +198,6 @@
               pkg:
               builtins.elem (lib.getName pkg) [
                 "copilot-language-server"
-                "idea"
                 "terraform"
               ];
           };

@@ -8,11 +8,12 @@
 }:
 with sources;
 {
-  plugin = sources.nginx-vim.overrideAttrs (_: {
-    src = pkgs.nix-filter {
-      root = sources.nginx-vim.src;
-      exclude = [ "ftdetect/nginx.vim" ];
-    };
+  plugin = sources.nginx-vim.overrideAttrs (old: {
+    # Core installs this file separately. Remove the plugin copy at build
+    # time instead of evaluating a filter over a fetched derivation.
+    postPatch = (old.postPatch or "") + ''
+      rm ftdetect/nginx.vim
+    '';
   });
   doc = ''
     # nginx.vim

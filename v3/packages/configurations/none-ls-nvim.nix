@@ -9,7 +9,7 @@
 }:
 with sources;
 let
-  ideaContents = "${pkgs.jetbrains.idea}/Applications/${pkgs.jetbrains.idea.desktopName}.app/Contents";
+  ideaContents = "${pkgs.intellij-idea}/Applications/${pkgs.intellij-idea.desktopName}.app/Contents";
 in
 {
   doc = ''
