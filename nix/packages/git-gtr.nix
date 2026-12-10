@@ -38,7 +38,8 @@ stdenvNoCC.mkDerivation {
 
     # Pre-generate zsh shell integration so it can be sourced reproducibly
     # instead of eval-ing the binary on every shell startup.
-    HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache \
+    # Keep the generated integration independent of the builder's system Git config.
+    HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache GIT_CONFIG_NOSYSTEM=1 \
       $out/bin/git-gtr init zsh > $out/share/git-gtr/init.zsh
 
     install -Dm644 completions/_git-gtr $out/share/zsh/site-functions/_git-gtr
