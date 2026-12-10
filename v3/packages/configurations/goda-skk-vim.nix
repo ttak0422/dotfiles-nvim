@@ -18,6 +18,7 @@ in
         silent = true, desc = "Enable Goda SKK",
       })
       ${builtins.readFile ../support/skk-prompt-enter.lua}
+      ${builtins.readFile ../support/skk-terminal-enter.lua}
       local group = vim.api.nvim_create_augroup("GodaSkkFocus", { clear = true })
       vim.api.nvim_create_autocmd("FocusGained", {
         group = group,
@@ -229,6 +230,66 @@ in
             ";; okuri-ari entries.\n;; okuri-nasi entries.\nてすと /テスト/\n",
             encoding="utf-8",
         )
+        # Exercise terminal bytes after Goda's real mappings have been installed.
+        capture = pathlib.Path(os.environ["XDG_STATE_HOME"]) / "terminal-keys"
+        nvim = start()
+        try:
+            fixture = (
+                "import os, sys, tty\n"
+                "tty.setraw(0)\n"
+                "with open(sys.argv[1], 'wb', buffering=0) as capture:\n"
+                "    while data := os.read(0, 4096):\n"
+                "        capture.write(data)\n"
+            )
+            nvim.exec_lua("""
+              local python, fixture, path = ...
+              vim.fn.jobstart({ python, "-u", "-c", fixture, path }, { term = true })
+              local target = vim.api.nvim_get_current_buf()
+              package.loaded.pterm = {
+                buffer_context = function(buf)
+                  if buf == target then
+                    return { foreground = vim.g.skk_test_foreground }
+                  end
+                end,
+              }
+              vim.g.skk_test_foreground = "claude"
+            """, sys.executable, fixture, str(capture))
+            wait(nvim, capture.exists, "raw terminal is ready")
+            send(nvim, "i<C-j>ai<CR>")
+            wait(nvim, lambda: capture.read_bytes() == "あい\r".encode(),
+                 "Claude receives CR from kana mode")
+            nvim.vars["skk_test_foreground"] = ".codex-wrapped"
+            send(nvim, "<S-CR>")
+            wait(nvim, lambda: capture.read_bytes() == "あい\r\n".encode(),
+                 "Codex receives LF")
+            send(nvim, "Tesuto<Space>")
+            wait(nvim, lambda: capture.read_bytes().endswith("▼テスト".encode()),
+                 "terminal shows the test conversion candidate")
+            before = capture.read_bytes()
+            send(nvim, "<CR><S-CR>")
+            assert nvim.vars["goda_skk#state"]["phase"] == "henkan"
+            assert capture.read_bytes() == before, "Enter must not confirm/send an active conversion"
+            send(nvim, "<C-y>")
+            wait(nvim, lambda: nvim.vars["goda_skk#state"]["phase"] == "input"
+                 and capture.read_bytes()[len(before):].endswith("テスト".encode()),
+                 "Ctrl-Y confirms the candidate without submitting")
+            send(nvim, "<CR>")
+            wait(nvim, lambda: capture.read_bytes().endswith("テスト\r".encode()),
+                 "Enter submits after confirmation")
+            nvim.vars["skk_test_foreground"] = "claude-helper"
+            send(nvim, "<CR>")
+            wait(nvim, lambda: capture.read_bytes().endswith("テスト\r\n".encode()),
+                 "unrelated foreground retains Goda's Enter")
+            nvim.vars["skk_test_foreground"] = None
+            send(nvim, "<CR>")
+            wait(nvim, lambda: capture.read_bytes().endswith("テスト\r\n\n".encode()),
+                 "missing foreground retains Goda's Enter")
+            send(nvim, "l")
+            wait(nvim, lambda: not nvim.call("goda_skk#is_enabled"), "return to terminal ASCII")
+            assert nvim.eval('get(maparg("<CR>", "t", 0, 1), "desc", "")') != "Submit Claude or Codex prompt"
+        finally:
+            stop(nvim)
+
         nvim = start()
         try:
             nvim.exec_lua("""
