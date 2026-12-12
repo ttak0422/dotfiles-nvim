@@ -21,6 +21,14 @@ stdenvNoCC.mkDerivation {
   dontConfigure = true;
   dontBuild = true;
 
+  # The Darwin ACL probe requires BSD ls; stdenv puts GNU ls on PATH.
+  # Patch the shared helper so the CLI and generated shell hooks agree.
+  __impureHostDeps = lib.optionals stdenvNoCC.hostPlatform.isDarwin [ "/bin/ls" ];
+  postPatch = lib.optionalString stdenvNoCC.hostPlatform.isDarwin ''
+    substituteInPlace lib/config_safety.sh \
+      --replace-fail 'LC_ALL=C ls -lde' 'LC_ALL=C /bin/ls -lde'
+  '';
+
   # git-gtr resolves its lib/ relative to the bin script, so keep the tree
   # intact under share/ and expose wrappers that inject the runtime tools.
   installPhase = ''
