@@ -91,7 +91,9 @@
           ...
         }:
         let
-          regressionChecks = import ./tests/checks.nix { inherit pkgs; };
+          regressionChecks = import ./tests/checks.nix { inherit pkgs; } // {
+            inherit (v3Pkgs) git-gtr;
+          };
           v3Base = import inputs.v3-nixpkgs { inherit system; };
           v3Pkgs = import inputs.v3-nixpkgs {
             inherit system;

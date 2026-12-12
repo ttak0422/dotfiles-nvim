@@ -669,11 +669,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796821834,
-        "narHash": "sha256-3YssRYAZ/OZdwczvsSMIyglD+W97tqmtAhSdd96JuH8=",
+        "lastModified": 1797039764,
+        "narHash": "sha256-r4XpZ+oQvzw2QOCUhKPjFAZUrK/o2vshb64bqN2+boI=",
         "owner": "ttak0422",
         "repo": "pterm",
-        "rev": "dc95eade53171d90f8e05b8846ac7d63f8015e95",
+        "rev": "b61b17d02365954e40281391a8304f449255b123",
         "type": "github"
       },
       "original": {
