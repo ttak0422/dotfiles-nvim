@@ -1,6 +1,7 @@
 {
   lib,
   stdenvNoCC,
+  darwin,
   makeWrapper,
   git,
   fzf,
@@ -23,10 +24,9 @@ stdenvNoCC.mkDerivation {
 
   # The Darwin ACL probe requires BSD ls; stdenv puts GNU ls on PATH.
   # Patch the shared helper so the CLI and generated shell hooks agree.
-  __impureHostDeps = lib.optionals stdenvNoCC.hostPlatform.isDarwin [ "/bin/ls" ];
   postPatch = lib.optionalString stdenvNoCC.hostPlatform.isDarwin ''
     substituteInPlace lib/config_safety.sh \
-      --replace-fail 'LC_ALL=C ls -lde' 'LC_ALL=C /bin/ls -lde'
+      --replace-fail 'LC_ALL=C ls -lde' 'LC_ALL=C ${lib.getExe' darwin.file_cmds "ls"} -lde'
   '';
 
   # git-gtr resolves its lib/ relative to the bin script, so keep the tree
