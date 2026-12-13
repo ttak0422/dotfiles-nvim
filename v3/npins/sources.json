@@ -2123,9 +2123,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "53462a6160cbb5e6314da5b453b647e1b6d20454",
-      "url": "https://github.com/ttak0422/win-box.nvim/archive/53462a6160cbb5e6314da5b453b647e1b6d20454.tar.gz",
-      "hash": "sha256-nOly5QNIxSxKUmWwibz75E8qvc6jyNm1QMx6C8G+vi4="
+      "revision": "4d6914b325d6dc27df86211e02d80d43caace194",
+      "url": "https://github.com/ttak0422/win-box.nvim/archive/4d6914b325d6dc27df86211e02d80d43caace194.tar.gz",
+      "hash": "sha256-3b73NO4CyQ02fDjP91EAser/H1K1v9KkmpsbU8BtL1w="
     },
     "worktab.nvim": {
       "type": "Git",
