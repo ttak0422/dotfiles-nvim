@@ -1,4 +1,25 @@
 local M = {}
+local gtr_timeout_ms = 15000
+local latest_pick = 0
+
+-- GTR 3 runs security checks before even read-only commands. Give those
+-- commands their own deadline without blocking the editor or changing Git's.
+local function run_gtr(command, args, cwd, done)
+  local argv = { 'git', 'gtr', command }
+  vim.list_extend(argv, args)
+  local complete = vim.schedule_wrap(function(result)
+    if result.code == 0 then done(result.stdout or ''); return end
+    local detail = vim.trim(result.stderr or '')
+    if result.code == 124 then
+      local timeout = ('git gtr %s timed out after %d seconds'):format(command, gtr_timeout_ms / 1000)
+      done(nil, detail == '' and timeout or (timeout .. ': ' .. detail))
+    else
+      done(nil, detail == '' and ('git gtr %s exited with code %d'):format(command, result.code) or detail)
+    end
+  end)
+  local ok, err = pcall(vim.system, argv, { cwd = cwd, text = true, timeout = gtr_timeout_ms }, complete)
+  if not ok then vim.schedule(function() done(nil, tostring(err)) end) end
+end
 
 local function run(argv, cwd)
   local result = vim.system(argv, { cwd = cwd, text = true }):wait(2000)
@@ -94,17 +115,7 @@ local function worktree_sorter(opts)
   return sorter
 end
 
-function M.pick(opts)
-  opts = opts or {}
-  local cwd = opts.cwd or vim.fn.getcwd()
-  local output, err = run({ 'git', 'gtr', 'list', '--porcelain' }, cwd)
-  if not output then
-    vim.notify('gtr worktrees: ' .. (err or 'git gtr is unavailable'), vim.log.levels.ERROR)
-    return
-  end
-  local entries
-  entries, err = M.parse(output)
-  if not entries then vim.notify(err, vim.log.levels.ERROR); return end
+local function open_picker(opts, cwd, entries)
   local actions = require('telescope.actions')
   local state = require('telescope.actions.state')
   require('telescope.pickers').new(opts, {
@@ -137,13 +148,14 @@ function M.pick(opts)
               vim.notify('gtr worktree creation failed: ' .. vim.trim((result.stderr or '') .. '\n' .. (result.stdout or '')), vim.log.levels.ERROR)
               return
             end
-            local path, resolve_error = run({ 'git', 'gtr', 'go', branch }, cwd)
-            path = path and vim.trim(path)
-            if not path or vim.fn.isdirectory(path) ~= 1 then
-              vim.notify('Worktree created but its path could not be resolved: ' .. (resolve_error or branch), vim.log.levels.ERROR)
-              return
-            end
-            require('telescope.builtin').find_files({ cwd = path })
+            run_gtr('go', { branch }, cwd, function(path, resolve_error)
+              path = path and vim.trim(path)
+              if not path or vim.fn.isdirectory(path) ~= 1 then
+                vim.notify('Worktree created but its path could not be resolved: ' .. (resolve_error or branch), vim.log.levels.ERROR)
+                return
+              end
+              require('telescope.builtin').find_files({ cwd = path })
+            end)
           end))
           return
         end
@@ -158,6 +170,25 @@ function M.pick(opts)
       return true
     end,
   }):find()
+end
+
+function M.pick(opts)
+  opts = opts or {}
+  local cwd = opts.cwd or vim.fn.getcwd()
+  local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  latest_pick = latest_pick + 1
+  local request = latest_pick
+  run_gtr('list', { '--porcelain' }, cwd, function(output, err)
+    if request ~= latest_pick or win ~= vim.api.nvim_get_current_win() or buf ~= vim.api.nvim_get_current_buf()
+      or (not opts.cwd and cwd ~= vim.fn.getcwd()) then return end
+    if not output then
+      vim.notify('gtr worktrees: ' .. err, vim.log.levels.ERROR)
+      return
+    end
+    local entries, parse_error = M.parse(output)
+    if not entries then vim.notify(parse_error, vim.log.levels.ERROR); return end
+    open_picker(opts, cwd, entries)
+  end)
 end
 
 return M

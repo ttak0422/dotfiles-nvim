@@ -561,12 +561,21 @@ in
       local builtin = require('telescope.builtin')
       local original_files, selected = builtin.find_files, nil
       builtin.find_files = function(opts) selected = opts.cwd end
-      vim.system = function(args, opts)
-        if args[2] == 'gtr' then return { wait = function() return { code = 0, stdout = wt .. '\tfeature\tclean\n' } end } end
-        return original_system(args, opts)
+      local list_result
+      vim.system = function(args, opts, callback)
+        if args[2] == 'gtr' and args[3] == 'list' then
+          assert(callback and opts.timeout == 15000, 'GTR list needs its own async deadline')
+          vim.defer_fn(function()
+            callback(list_result or { code = 0, stdout = wt .. '\tfeature\tclean\n' })
+          end, 50)
+          return {}
+        end
+        return original_system(args, opts, callback)
       end
       local cwd = vim.fn.getcwd()
+      local before_pick = vim.api.nvim_get_current_buf()
       worktrees.pick({ cwd = repo })
+      assert(vim.api.nvim_get_current_buf() == before_pick, 'slow GTR list must not block picker startup')
       local state, actions = require('telescope.actions.state'), require('telescope.actions')
       local prompt
       assert(vim.wait(3000, function()
@@ -585,6 +594,14 @@ in
       assert(vim.wait(3000, function() return vim.bo.filetype == 'TelescopePrompt' end, 10))
       actions.close(vim.api.nvim_get_current_buf())
       assert(vim.fn.getcwd() == cwd)
+      local notice, original_notify = nil, vim.notify
+      vim.notify = function(message) notice = message end
+      list_result = { code = 124, stderr = "" }
+      worktrees.pick({ cwd = repo })
+      assert(vim.wait(3000, function() return notice ~= nil end, 10))
+      assert(notice:find('git gtr list timed out after 15 seconds', 1, true), notice)
+      assert(vim.bo.filetype ~= 'TelescopePrompt')
+      vim.notify = original_notify
       vim.system, builtin.find_files = original_system, original_files
       -- Match existing pterm semantics: only no candidate + Enter creates a named item.
       local remote = root .. '/remote.git'
@@ -627,9 +644,19 @@ in
       -- An existing local branch without a worktree is supported by gtr.
       run({ 'git', 'branch', 'existing-local' }, repo)
       selected = nil
+      local delayed_go = false
+      vim.system = function(args, opts, callback)
+        if args[2] == 'gtr' and args[3] == 'go' and callback then
+          delayed_go = true
+          assert(opts.timeout == 15000, 'GTR go needs its own async deadline')
+          return original_system({ 'sh', '-c', 'sleep 2.25; exec "$@"', 'slow-gtr', unpack(args) }, opts, callback)
+        end
+        return original_system(args, opts, callback)
+      end
       enter_missing('existing-local')
       assert(vim.wait(10000, function() return selected ~= nil end, 10), vim.inspect(notices))
-      assert(selected == vim.trim(run({ 'git', 'gtr', 'go', 'existing-local' }, repo)))
+      assert(delayed_go and selected == vim.trim(run({ 'git', 'gtr', 'go', 'existing-local' }, repo)))
+      vim.system = original_system
       -- A native gtr failure must not open a file picker or report success.
       local count = #notices
       vim.system = function(args, opts, callback)
