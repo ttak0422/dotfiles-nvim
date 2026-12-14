@@ -656,6 +656,21 @@ in
       enter_missing('existing-local')
       assert(vim.wait(10000, function() return selected ~= nil end, 10), vim.inspect(notices))
       assert(delayed_go and selected == vim.trim(run({ 'git', 'gtr', 'go', 'existing-local' }, repo)))
+      -- A slow result from the original tab must not interrupt work in another.
+      local origin = vim.api.nvim_get_current_tabpage()
+      selected, delayed_go = nil, false
+      enter_missing('leave-during-go')
+      assert(vim.wait(10000, function() return delayed_go end, 10), vim.inspect(notices))
+      vim.cmd.tabnew()
+      local other = vim.api.nvim_get_current_tabpage()
+      local notice = #notices
+      assert(vim.wait(10000, function() return #notices > notice or selected ~= nil end, 10))
+      local created = vim.trim(run({ 'git', 'gtr', 'go', 'leave-during-go' }, repo))
+      assert(vim.fn.isdirectory(created) == 1, 'the completed worktree must stay registered')
+      assert(selected == nil and vim.api.nvim_get_current_tabpage() == other, 'late GTR go opened a file picker')
+      assert(notices[#notices]:find(created, 1, true), vim.inspect(notices))
+      vim.cmd.tabclose()
+      assert(vim.api.nvim_get_current_tabpage() == origin)
       vim.system = original_system
       -- A native gtr failure must not open a file picker or report success.
       local count = #notices

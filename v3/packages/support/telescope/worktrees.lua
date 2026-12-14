@@ -115,7 +115,7 @@ local function worktree_sorter(opts)
   return sorter
 end
 
-local function open_picker(opts, cwd, entries)
+local function open_picker(opts, cwd, entries, in_context)
   local actions = require('telescope.actions')
   local state = require('telescope.actions.state')
   require('telescope.pickers').new(opts, {
@@ -154,6 +154,10 @@ local function open_picker(opts, cwd, entries)
                 vim.notify('Worktree created but its path could not be resolved: ' .. (resolve_error or branch), vim.log.levels.ERROR)
                 return
               end
+              if not in_context() then
+                vim.notify('Worktree created: ' .. path)
+                return
+              end
               require('telescope.builtin').find_files({ cwd = path })
             end)
           end))
@@ -178,16 +182,19 @@ function M.pick(opts)
   local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
   latest_pick = latest_pick + 1
   local request = latest_pick
+  local function in_context()
+    return request == latest_pick and win == vim.api.nvim_get_current_win() and buf == vim.api.nvim_get_current_buf()
+      and (opts.cwd or cwd == vim.fn.getcwd())
+  end
   run_gtr('list', { '--porcelain' }, cwd, function(output, err)
-    if request ~= latest_pick or win ~= vim.api.nvim_get_current_win() or buf ~= vim.api.nvim_get_current_buf()
-      or (not opts.cwd and cwd ~= vim.fn.getcwd()) then return end
+    if not in_context() then return end
     if not output then
       vim.notify('gtr worktrees: ' .. err, vim.log.levels.ERROR)
       return
     end
     local entries, parse_error = M.parse(output)
     if not entries then vim.notify(parse_error, vim.log.levels.ERROR); return end
-    open_picker(opts, cwd, entries)
+    open_picker(opts, cwd, entries, in_context)
   end)
 end
 
