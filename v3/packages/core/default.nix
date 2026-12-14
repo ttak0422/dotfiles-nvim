@@ -215,6 +215,7 @@ in
             desc = mapping[3],
           })
         end
+        vim.keymap.set("x", "<C-l>", "<Esc>", { silent = true, desc = "cancel visual selection" })
         -- Stay on the Visual selection and refresh search lenses explicitly.
         -- Keep the plugin's existing characterwise/linewise search semantics.
         for lhs, suffix in pairs({
