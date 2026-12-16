@@ -314,10 +314,10 @@ with sources;
           header('repository', 'src/example', 'Example.txt')
         end
         api.nvim_buf_set_lines(0, 0, 1, false, { 'changed' })
-        api.nvim_exec_autocmds('BufModifiedSet', {})
+        api.nvim_exec_autocmds('OptionSet', { pattern = 'modified' })
         header('repository', 'src/example', ' Example.txt')
         vim.bo.modified = false
-        api.nvim_exec_autocmds('BufModifiedSet', {})
+        api.nvim_exec_autocmds('OptionSet', { pattern = 'modified' })
         status({ head = 'hud-test', added = 2, changed = 3, removed = 4 })
         diagnostics(true)
         expect({ ' 1  1   2  3  4' })

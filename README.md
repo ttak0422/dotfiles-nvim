@@ -12,7 +12,7 @@
 
 ## Run v3 with your own Neovim
 
-On Apple Silicon macOS, run this from the repository with Nix and Neovim 0.12
+On Apple Silicon macOS, run this from the repository with Nix and Neovim 0.13
 installed. Use a regular `nvim` executable rather than the `v3/default` wrapper;
 if the wrapper is already on your PATH, replace `nvim` below with the full
 path to your own binary.

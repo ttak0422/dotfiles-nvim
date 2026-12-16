@@ -16,9 +16,14 @@ let
       doCheck = false;
     };
   };
+  plugins = lib.mapAttrs' buildPlugin sources;
 in
-lib.mapAttrs' buildPlugin sources
+plugins
 // {
+  hud-nvim = plugins.hud-nvim.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../patches/hud-nvim-modified.patch ];
+  });
+
   # Keep the parser/query versions paired with the pinned nixpkgs grammars.
   nvim-treesitter = pkgs.vimPlugins.nvim-treesitter.overrideAttrs {
     runtimeDeps = [ pkgs.tree-sitter ];

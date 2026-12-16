@@ -1,0 +1,40 @@
+diff --git a/lua/hud/cache.lua b/lua/hud/cache.lua
+index 87e14df..f631663 100644
+--- a/lua/hud/cache.lua
++++ b/lua/hud/cache.lua
+@@ -32,7 +32,6 @@ M.events = {
+   "BufWinLeave",
+   "BufDelete",
+   "BufWipeout",
+-  "BufModifiedSet",
+   "BufWritePost",
+   "FileType",
+   "WinEnter",
+@@ -54,7 +53,12 @@ M.events = {
+   "User",
+   "ColorScheme",
+ }
+-local supported = {}
++-- Neovim 0.13 reports modified changes via OptionSet instead.
++M.has_buf_modified_set = vim.fn.exists("##BufModifiedSet") == 1
++if M.has_buf_modified_set then
++  table.insert(M.events, "BufModifiedSet")
++end
++local supported = { BufModifiedSet = true }
+ for _, event in ipairs(M.events) do
+   supported[event] = true
+ end
+diff --git a/lua/hud/init.lua b/lua/hud/init.lua
+index 90dab53..bba3afd 100644
+--- a/lua/hud/init.lua
++++ b/lua/hud/init.lua
+@@ -449,6 +449,9 @@ local function on_event(event)
+         end
+       end
+     end
++    if not cache.has_buf_modified_set and event.event == "OptionSet" and event.match == "modified" then
++      evaluator:record("BufModifiedSet", event.buf, win)
++    end
+     evaluator:record(event.event, event.buf, win)
+   end
+   schedule()

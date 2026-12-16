@@ -28,6 +28,14 @@ with sources;
     ## 出典
     - [上流 README（nixpkgs 固定リビジョン）](https://github.com/andymass/vim-matchup/blob/0106b1afd4a2f7e1098037b5ceb161bab7471088/README.md)
   '';
+  preConfig = luaConfig ''
+    -- Neovim 0.13 ships matchparen.lua. Match-up sources the old .vim file
+    -- and expects its group to exist when taking over the mappings.
+    if vim.fn.has('nvim-0.13') == 1 then
+      vim.g.loaded_matchparen = 1
+      vim.api.nvim_create_augroup('matchparen', { clear = false })
+    end
+  '';
   config = luaConfig ''
     vim.g.matchup_matchparen_offscreen = { method = "popup" }
     vim.g.matchup_treesitter_stopline = 500
