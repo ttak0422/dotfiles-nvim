@@ -83,7 +83,10 @@ with packages;
       // {
         test = luaCheck {
           name = "environment-${profile}";
-          preInit = if environment == "neovide" then "vim.g.neovide = true" else "";
+          preInit =
+            if environment == "neovide" then "vim.g.neovide = true"
+            else if environment == "nagi" then "vim.g.nagi = true"
+            else "";
           script = ''
             local gui = ${if environment == "neovide" then "true" else "false"}
             assert(vim.env.NVIM_APPNAME == "nvim-v3-${profile}")
@@ -93,9 +96,11 @@ with packages;
             local bg = vim.api.nvim_get_runtime_file("plugin/bg.lua", true)
             assert((#bg == 0) == gui, "terminal color plugin must be absent from Neovide")
             assert((vim.fn.exists(":ToggleNeovideBlur") == 2) == gui)
+            if gui or vim.g.nagi then
+              assert(vim.o.guifont == "PlemolJP Console NF:h15")
+            end
             if gui then
               assert(vim.g.neovide_padding_top == 10)
-              assert(vim.o.guifont == "PlemolJP Console NF:h15")
               assert(vim.fn.maparg("<D-v>", "i") ~= "")
             else
               assert(vim.g.neovide_padding_top == nil)
