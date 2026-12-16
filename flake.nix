@@ -66,6 +66,7 @@
       url = "github:ttak0422/meian.nvim";
       inputs.nixpkgs.follows = "nixpkgs-stable";
     };
+    v3-nagi.url = "github:ttak0422/nagi";
     v3-nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
     v3-pterm.url = "github:ttak0422/pterm";
     v3-slackbuf = {
@@ -112,7 +113,7 @@
                 "terraform"
               ];
           };
-          v3Configurations = lib.genAttrs [ "default" "biz" "neovide" "neovide-biz" ] (environment:
+          v3Configurations = lib.genAttrs [ "default" "biz" "nagi" "neovide" "neovide-biz" ] (environment:
             import (./v3/environments + "/${environment}.nix") {
               pkgs = v3Pkgs;
               inherit inputs';
@@ -163,6 +164,10 @@
             ''
           ) v3Bundles;
           v3Neovim = v3Editors.default;
+          v3Nagi = v3Pkgs.writeShellScript "nagi-v3" ''
+            export NAGI_NVIM=${v3Editors.nagi}/bin/nvim
+            exec ${lib.getExe inputs'.v3-nagi.packages.default} "$@"
+          '';
           v3Neovide = v3Pkgs.writeShellScript "neovide-v3" ''
             exec ${v3Pkgs.neovide}/bin/neovide --neovim-bin ${v3Editors.neovide}/bin/nvim "$@"
           '';
@@ -178,12 +183,17 @@
             "v3/hobby" = v3Neovim;
             "v3/biz" = v3Editors.biz;
             "v3/bundle" = v3Bundle;
+            "v3/nagi" = v3Editors.nagi;
             "v3/neovide" = v3Editors.neovide;
             "v3/neovide-biz" = v3Editors.neovide-biz;
             "v3/graph" = v3Graph;
           };
           # The graph uses the same complete, macOS-only configuration as v3/default.
           apps = lib.optionalAttrs (system == "aarch64-darwin") {
+            "v3/nagi" = {
+              type = "app";
+              program = toString v3Nagi;
+            };
             "v3/neovide" = {
               type = "app";
               program = "${v3Neovide}";

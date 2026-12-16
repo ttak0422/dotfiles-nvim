@@ -479,6 +479,20 @@
     },
     "nixpkgs_2": {
       "locked": {
+        "lastModified": 1797266101,
+        "narHash": "sha256-3rvxsE4s1LBcdYXzpkopTxXg9RncviYOwnSG5+Rq33k=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d8d30bf83094caf0d02edfd9fa5a214705007b4c",
+        "type": "github"
+      },
+      "original": {
+        "id": "nixpkgs",
+        "type": "indirect"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
         "lastModified": 1789286504,
         "narHash": "sha256-eiEK7cKZORNEvX0GeF3RtNEF/JXhgf2RqSp3230q13E=",
         "owner": "nixos",
@@ -490,6 +504,27 @@
         "owner": "nixos",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nuget-packageslock2nix": {
+      "inputs": {
+        "nixpkgs": [
+          "v3-nagi",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797147622,
+        "narHash": "sha256-9T07bryB1CDigsB8zdqzwwBJosoNwteHznR9AlzEIAA=",
+        "owner": "mdarocha",
+        "repo": "nuget-packageslock2nix",
+        "rev": "828d49f91abe77986209e7a92451f594a7d31dc9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mdarocha",
+        "repo": "nuget-packageslock2nix",
         "type": "github"
       }
     },
@@ -509,6 +544,7 @@
         "v3-mcp-hub": "v3-mcp-hub",
         "v3-meian": "v3-meian",
         "v3-mimori": "v3-mimori",
+        "v3-nagi": "v3-nagi",
         "v3-nixpkgs": "v3-nixpkgs",
         "v3-pterm": "v3-pterm",
         "v3-slackbuf": "v3-slackbuf",
@@ -645,6 +681,25 @@
         "type": "github"
       }
     },
+    "v3-nagi": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2",
+        "nuget-packageslock2nix": "nuget-packageslock2nix"
+      },
+      "locked": {
+        "lastModified": 1797353057,
+        "narHash": "sha256-sdM1eoM9tecNHToK2l88QC/9dBwgeCtn4miKMDP23Xw=",
+        "owner": "ttak0422",
+        "repo": "nagi",
+        "rev": "542f6d9951952fb71f8e40db011ebbfe20fccab4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ttak0422",
+        "repo": "nagi",
+        "type": "github"
+      }
+    },
     "v3-nixpkgs": {
       "locked": {
         "lastModified": 1797333387,
@@ -666,7 +721,7 @@
         "flake-parts": "flake-parts_4",
         "git-hooks": "git-hooks_2",
         "naersk": "naersk",
-        "nixpkgs": "nixpkgs_2"
+        "nixpkgs": "nixpkgs_3"
       },
       "locked": {
         "lastModified": 1797039764,
