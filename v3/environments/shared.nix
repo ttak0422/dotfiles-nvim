@@ -99,6 +99,11 @@ with packages;
             if gui or vim.g.nagi then
               assert(vim.o.guifont == "PlemolJP Console NF:h15")
             end
+            if vim.g.nagi then
+              for _, key in ipairs({ "<C-=>", "<C-+>", "<C-->" }) do
+                assert(vim.fn.maparg(key, "n") ~= "", key)
+              end
+            end
             if gui then
               assert(vim.g.neovide_padding_top == 10)
               assert(vim.fn.maparg("<D-v>", "i") ~= "")
