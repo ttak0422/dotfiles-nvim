@@ -107,7 +107,7 @@ in
       statusline = "%=",
       showtabline = 0,
       splitkeep = "screen",
-      foldcolumn = "1",
+      foldcolumn = "0",
       foldlevel = 99,
       foldlevelstart = 99,
       foldenable = true,
