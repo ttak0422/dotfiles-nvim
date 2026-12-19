@@ -272,6 +272,12 @@ in
         vim.keymap.set("v", "<LocalLeader>r", runner.run_range, { buffer = true, silent = true })
       end
     '';
+  "after/ftplugin/nagiweb.lua" = # lua
+    ''
+      if nagi and type(nagi.web) == "table" then
+        vim.keymap.set("n", "R", nagi.web.reload, { buffer = true, desc = "Reload web page" })
+      end
+    '';
   "after/ftplugin/nix.lua" = # lua
     ''
       vim.opt_local.iskeyword:append("-")
