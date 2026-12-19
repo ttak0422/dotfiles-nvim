@@ -102,44 +102,62 @@ in
         end
       end
 
-      local ASCII = {
-        ["0"] = { "██████", "██  ██", "██  ██", "██  ██", "██████" },
-        ["1"] = { "████  ", "  ██  ", "  ██  ", "  ██  ", "██████" },
-        ["2"] = { "██████", "    ██", "██████", "██    ", "██████" },
-        ["3"] = { "██████", "    ██", "██████", "    ██", "██████" },
-        ["4"] = { "██  ██", "██  ██", "██████", "    ██", "    ██" },
-        ["5"] = { "██████", "██    ", "██████", "    ██", "██████" },
-        ["6"] = { "██████", "██    ", "██████", "██  ██", "██████" },
-        ["7"] = { "██████", "    ██", "    ██", "    ██", "    ██" },
-        ["8"] = { "██████", "██  ██", "██████", "██  ██", "██████" },
-        ["9"] = { "██████", "██  ██", "██████", "    ██", "██████" },
-        [":"] = { "  ", "██", "  ", "██", "  " },
-        ["-"] = { "      ", "      ", "██████", "      ", "      " },
-      }
-      local function ascii_rows(text)
-        local rows = { "", "", "", "", "" }
-        for i = 1, #text do
-          local glyph = ASCII[text:sub(i, i)]
-          if glyph then
-            local sep = (i > 1) and " " or ""
-            for r = 1, 5 do
-              rows[r] = rows[r] .. sep .. glyph[r]
-            end
-          end
-        end
-        return rows
-      end
-
       local Clock
       do
         periodic_tick()
+        -- 半ブロックで 5×7 の数字を描き、最終行の下半分を日付との余白にする。
+        local digits = {
+          ["0"] = { "█▀▀▀█", "█   █", "█   █", "▀▀▀▀▀" },
+          ["1"] = { " ▀█  ", "  █  ", "  █  ", " ▀▀▀ " },
+          ["2"] = { "▀▀▀▀█", "▄▄▄▄█", "█    ", "▀▀▀▀▀" },
+          ["3"] = { "▀▀▀▀█", " ▄▄▄█", "    █", "▀▀▀▀▀" },
+          ["4"] = { "█   █", "█▄▄▄█", "    █", "    ▀" },
+          ["5"] = { "█▀▀▀▀", "█▄▄▄▄", "    █", "▀▀▀▀▀" },
+          ["6"] = { "█▀▀▀▀", "█▄▄▄▄", "█   █", "▀▀▀▀▀" },
+          ["7"] = { "▀▀▀▀█", "    █", "    █", "    ▀" },
+          ["8"] = { "█▀▀▀█", "█▄▄▄█", "█   █", "▀▀▀▀▀" },
+          ["9"] = { "█▀▀▀█", "█▄▄▄█", "    █", "▀▀▀▀▀" },
+        }
+
+        local function pair(first, row)
+          return function(self)
+            local time = self.clock_time
+            local left = digits[time:sub(first, first)]
+            local right = digits[time:sub(first + 1, first + 1)]
+            return left[row] .. " " .. right[row]
+          end
+        end
+
+        local face = {}
+        for row = 1, 4 do
+          face[row] = utils.center(
+            { provider = pair(1, row), hl = "Identifier" },
+            { provider = (row == 2 or row == 3) and "    " or "     ", hl = "Special" },
+            { provider = pair(4, row), hl = "DiagnosticInfo" }
+          )
+        end
+        face[5] = utils.center(
+          { provider = function(self)
+            local hour = tonumber(self.clock_time:sub(1, 2))
+            return hour >= 6 and hour < 18 and "  " or "  "
+          end, hl = "Special" },
+          { provider = function(self) return os.date("%a  %m/%d", self.clock_now):upper() end, hl = "Identifier" }
+        )
+
+        -- LoadAvg の KomadoTick で毎分再描画される。幅と配色はリサイズ・テーマ変更時にも再評価する。
         Clock = {
-          update = { "User", pattern = "KomadoTick" },
-          utils.mapped_list(function(_)
-            return ascii_rows(os.date("%H:%M"))
-          end, function(item)
-            return utils.center(Line({ { provider = item, hl = "Comment" } }))
-          end),
+          init = function(self)
+            self.clock_now = os.time()
+            self.clock_time = os.date("%H:%M", self.clock_now)
+          end,
+          fallthrough = false,
+          utils.center(Line({
+            -- 時・分は各 11 セル、区切りは 5 セル。
+            condition = function(self) return sidebar_width(self) < 27 or vim.o.ambiwidth == "double" end,
+            provider = function(self) return self.clock_time end,
+            hl = "DiagnosticInfo",
+          })),
+          face,
         }
       end
 
@@ -377,12 +395,13 @@ in
           long_break_every = 4,
           tick_ms = 1000,
           auto_start_next = true,
-          icons = {
-            idle = "󰔛",
-            work = "󰈸",
-            short_break = "",
-            long_break = "󰒲",
-          },
+        }
+
+        local phases = {
+          idle = { icon = "󰔛", label = "READY", hl = "Special" },
+          work = { icon = "󰈸", label = "FOCUS", hl = "FloatTitle" },
+          short_break = { icon = "", label = "SHORT BREAK", compact = "BREAK", hl = "String" },
+          long_break = { icon = "󰒲", label = "LONG BREAK", compact = "REST", hl = "DiagnosticInfo" },
         }
 
         local state = {
@@ -396,25 +415,16 @@ in
 
         local emit_tick = emitter("PomodoroTick")
 
-        -- 進捗バーは update=PomodoroTick でレンダリング結果がキャッシュされ、tick が発火するまで再評価されない。
-        -- IDLE 中は tick が止まるため、サイドバー幅を変更してもバーが古い content_width のまま固定され表示幅が合わなくなる。
-        -- リサイズ時に PomodoroTick を発火させてキャッシュを無効化し、現在の幅で描き直させる（Clock は KomadoTick 周期で追従するのと同等の役割）。
-        vim.api.nvim_create_autocmd({ "VimResized", "WinResized" }, {
-          group = vim.api.nvim_create_augroup("KomadoPomodoroResize", { clear = true }),
+        -- 待機・一時停止中にも、幅と配色が変わったらキャッシュを更新する。
+        vim.api.nvim_create_autocmd({ "VimResized", "WinResized", "ColorScheme" }, {
+          group = vim.api.nvim_create_augroup("KomadoPomodoroRefresh", { clear = true }),
           callback = emit_tick,
         })
 
         local function format_remaining()
-          if state.phase == "idle" then
-            return "--:--"
-          end
-          local total_s = math.max(0, math.floor(state.remaining_ms / 1000))
-          return string.format("%02d:%02d", math.floor(total_s / 60), total_s % 60)
-        end
-
-        local function display()
-          local icon = config.icons[state.phase] or config.icons.idle
-          return string.format("%s %s", icon, format_remaining())
+          local ms = state.phase == "idle" and config.work_ms or state.remaining_ms
+          local seconds = math.max(0, math.floor(ms / 1000))
+          return string.format("%02d:%02d", math.floor(seconds / 60), seconds % 60)
         end
 
         local function duration_for(phase)
@@ -547,136 +557,69 @@ in
           pause = pause,
           skip = skip,
           reset = stop,
-          display = display,
         }
 
-        local function phase_label()
-          local paused = state.phase ~= "idle" and not state.running
-          local prefix
-          if paused then
-            prefix = "PAUSED"
-          elseif state.phase == "work" then
-            prefix = "WORK"
-          elseif state.phase == "short_break" then
-            prefix = "SHORT BREAK"
-          elseif state.phase == "long_break" then
-            prefix = "LONG BREAK"
-          else
-            prefix = "IDLE"
+        local function session_marks()
+          local total = config.long_break_every
+          local done = state.phase == "long_break" and total or state.completed_work % total
+          local marks = {}
+          for i = 1, total do
+            if i <= done then
+              marks[i] = ""
+            elseif state.phase == "work" and i == done + 1 then
+              marks[i] = ""
+            else
+              marks[i] = ""
+            end
           end
-          if state.phase == "work" and not paused then
-            local total = config.long_break_every
-            local current = (state.completed_work % total) + 1
-            return string.format("%s (%d/%d)", prefix, current, total)
-          end
-          return prefix
+          return table.concat(marks, "  ")
         end
 
-        local ModeLine = Line({
-          provider = function()
-            local icon = config.icons[state.phase] or config.icons.idle
-            return icon .. " " .. phase_label()
-          end,
-        })
-
-        local BLOCKS = { " ", "▏", "▎", "▍", "▌", "▋", "▊", "▉", "█" }
-        local BAR_ROWS = 2
-
-        local TRACK_DELTA = 24
-        local function hl_attr(group, attr)
-          local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
-          return hl and hl[attr] or nil
-        end
-        -- 各チャンネルを delta だけ寄せる（dark は明るく / light は暗く する用途）
-        local function shade(rgb, delta)
-          local function clamp(x)
-            return math.max(0, math.min(255, x))
-          end
-          local r = clamp(math.floor(rgb / 0x10000) % 0x100 + delta)
-          local g = clamp(math.floor(rgb / 0x100) % 0x100 + delta)
-          local b = clamp(rgb % 0x100 + delta)
-          return r * 0x10000 + g * 0x100 + b
-        end
-        -- colorscheme 変更時だけ取り直してキャッシュする（描画ごとの nvim_get_hl を避ける）
-        local fill_fg, track_bg
-        local function refresh_colors()
-          fill_fg = hl_attr("Comment", "fg")
-          local normal_bg = hl_attr("Normal", "bg")
-          if normal_bg then
-            -- track は Normal.bg を基準に、light は少し暗く / dark は少し明るく
-            local delta = (vim.o.background == "light") and -TRACK_DELTA or TRACK_DELTA
-            track_bg = shade(normal_bg, delta)
-          else
-            track_bg = nil
-          end
-        end
-        refresh_colors()
-        vim.api.nvim_create_autocmd("ColorScheme", {
-          group = vim.api.nvim_create_augroup("KomadoPomodoroColors", { clear = true }),
-          callback = refresh_colors,
-        })
-        local function fill_hl()
-          return { fg = fill_fg }
-        end
-        local function edge_hl()
-          return { fg = fill_fg, bg = track_bg }
-        end
-        local function track_hl()
-          return { bg = track_bg }
-        end
-
-        local function progress_value()
-          if state.phase == "idle" then
-            return 1
-          end
-          local total_ms = duration_for(state.phase)
-          if total_ms <= 0 then
-            return 1
-          end
-          return math.max(0, math.min(1, state.remaining_ms / total_ms))
-        end
-
-        -- fill(残り) / edge(境界の部分ブロック) / track(消費分) のセル数を返す
-        local function bar_parts(self)
-          local width = sidebar_width(self)
-          if width <= 0 then
-            return 0, 0, 0
-          end
-          local total = math.floor(progress_value() * width * 8)
-          local full = math.floor(total / 8)
-          local partial = total % 8
-          local has_edge = (partial > 0 and full < width)
-          local track = width - full - (has_edge and 1 or 0)
-          return full, (has_edge and partial or 0), math.max(0, track)
-        end
-
-        local function fill_provider(self)
-          return string.rep("█", (bar_parts(self)))
-        end
-
-        local function edge_provider(self)
-          local _, partial = bar_parts(self)
-          return partial > 0 and BLOCKS[partial + 1] or ""
-        end
-
-        local function track_provider(self)
-          local _, _, track = bar_parts(self)
-          return string.rep(" ", track)
-        end
-
-        local ProgressIndicator = {}
-        for _ = 1, BAR_ROWS do
-          ProgressIndicator[#ProgressIndicator + 1] = Line({
-            { provider = fill_provider,  hl = fill_hl },
-            { provider = edge_provider,  hl = edge_hl },
-            { provider = track_provider, hl = track_hl },
-          })
+        local function accent(self)
+          return self.accent_hl
         end
 
         Pomodoro = {
           update = { "User", pattern = "PomodoroTick" },
-          ModeLine,
-          ProgressIndicator,
+          init = function(self)
+            local phase = phases[state.phase]
+            local paused = state.phase ~= "idle" and not state.running
+            self.accent_hl = paused and "DiagnosticWarn" or phase.hl
+            local width = sidebar_width(self)
+            local icon = paused and "" or phase.icon
+            self.title = icon .. "  " .. phase.label
+            self.remaining = format_remaining()
+            self.marks = session_marks() .. "   "
+
+            -- 通常の最小幅では休憩名を短縮し、さらに狭いときも残り時間を優先する。
+            local available = width - vim.fn.strdisplaywidth("  " .. self.marks .. self.remaining)
+            if phase.compact and vim.fn.strdisplaywidth(self.title) > available then
+              self.title = icon .. "  " .. phase.compact
+            end
+            if vim.fn.strdisplaywidth(self.title) > available then
+              self.marks = ""
+            end
+            if vim.fn.strdisplaywidth(self.title .. " " .. self.remaining) > width then
+              self.title = width >= 8 and icon or ""
+            end
+
+            local duration = duration_for(state.phase)
+            local fraction = duration > 0 and state.remaining_ms / duration or 0
+            local cells = math.floor(width / vim.fn.strdisplaywidth("─"))
+            self.filled = math.ceil(cells * fraction)
+            self.empty = cells - self.filled
+          end,
+          Spacer,
+          Line({
+            { provider = function(self) return self.title end, hl = accent },
+            utils.horizontal_align(),
+            { provider = function(self) return self.marks end, hl = accent },
+            { provider = function(self) return self.remaining end, hl = "Title" },
+          }),
+          Line({
+            { provider = function(self) return string.rep("━", self.filled) end, hl = accent },
+            { provider = function(self) return string.rep("─", self.empty) end, hl = "SpecialKey" },
+          }),
         }
       end
 
@@ -875,6 +818,41 @@ in
       vim.api.nvim_create_user_command("PomodoroReset", pomodoro.reset, {})
     ''
   );
+  tests.komado-pomodoro = luaCheck {
+    name = "komado-pomodoro";
+    script = ''
+      vim.cmd("KomadoToggle")
+      local sidebar = require("komado.state").get()
+      local function check(label, marks, time, bar)
+        assert(vim.wait(1000, function()
+          local lines = vim.api.nvim_buf_get_lines(sidebar.bufnr, 0, -1, false)
+          for i, line in ipairs(lines) do
+            if line:find(label, 1, true) and line:find(marks, 1, true) and line:match(time .. "$") then
+              local width = vim.api.nvim_win_get_width(sidebar.winid) - 2
+              return vim.fn.strdisplaywidth(line) == width + 1 and vim.trim(lines[i + 1]) == bar:rep(width)
+            end
+          end
+        end), "Unexpected Pomodoro display for " .. label)
+      end
+      check("READY", "      ", "25:00", "─")
+      vim.api.nvim_win_set_width(sidebar.winid, 32)
+      vim.api.nvim_exec_autocmds("WinResized", {})
+      check("READY", "      ", "25:00", "─")
+      vim.cmd("PomodoroStart")
+      check("FOCUS", "      ", "%d%d:%d%d", "━")
+      vim.cmd("PomodoroPause")
+      check("", "      ", "%d%d:%d%d", "━")
+      vim.cmd("PomodoroStart")
+      vim.cmd("PomodoroSkip")
+      check("BREAK", "      ", "%d%d:%d%d", "━")
+      for _ = 1, 6 do vim.cmd("PomodoroSkip") end
+      check("REST", "      ", "%d%d:%d%d", "━")
+      vim.cmd("PomodoroSkip")
+      check("FOCUS", "      ", "%d%d:%d%d", "━")
+      vim.cmd("PomodoroReset")
+      check("READY", "      ", "25:00", "─")
+    '';
+  };
   tests.komado-timeline-picker = luaCheck {
     name = "komado-timeline-picker";
     script = builtins.readFile ../checks/komado-timeline-picker.lua;
@@ -1001,7 +979,7 @@ in
       end
       assert(find_line("Timeline  [") < find_line("Claude") and find_line("Claude") < find_line("Codex")
         and find_line("Codex") < find_line("")
-        and find_line("") < find_line("IDLE"), "Expected Timeline, Claude, Codex, Git, Pomodoro")
+        and find_line("") < find_line("READY"), "Expected Timeline, Claude, Codex, Git, Pomodoro")
       local task_row, task_line = find_line("○ 長いタイトル")
       assert(task_row and task_line:find("…", 1, true))
       assert(vim.wo[sidebar_win].wrap == false)
@@ -1040,6 +1018,13 @@ in
       preview("● Task fixture", "詳細" .. string.rep("検", 55), math.min(80, vim.o.columns - 2))
       preview("Report fixture", report_time .. "  Report fixture")
 
+      local function check_clock_center()
+        local _, line = find_line("")
+        local prefix = assert(line and line:match("^(.-)"), "Missing clock separator")
+        assert(vim.fn.strdisplaywidth(prefix) == math.floor((vim.api.nvim_win_get_width(sidebar_win) - 1) / 2),
+          "Clock must stay centered in Komado")
+      end
+      check_clock_center()
       local _, before_bar = find_line("██")
       vim.api.nvim_win_set_width(sidebar_win, vim.api.nvim_win_get_width(sidebar_win) + 8)
       -- The check runs in one Lua RPC call, before the UI loop emits WinResized.
@@ -1053,6 +1038,7 @@ in
       local _, wider_bar = find_line("██")
       assert(vim.fn.strdisplaywidth(wider_bar) == vim.api.nvim_win_get_width(sidebar_win) - 1,
         "Progress bar must use the padded content width")
+      check_clock_center()
       vim.cmd("wincmd L")
       assert(vim.fn.win_screenpos(sidebar_win)[2] > 1, "Test an offset sidebar")
       preview("● Task fixture", "詳細" .. string.rep("検", 55), math.min(80, vim.o.columns - 2))
