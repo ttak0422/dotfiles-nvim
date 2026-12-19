@@ -15,7 +15,7 @@
   plugin = sources.win-box-nvim;
   config = luaConfig ''
     require("win_box").setup({
-      boundary = true,
+      boundary = false,
       keep_ratio = true,
       picker = { style = "large" },
       ignore_filetypes = { "TelescopePrompt" },

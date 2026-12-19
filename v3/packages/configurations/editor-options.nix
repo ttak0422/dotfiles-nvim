@@ -26,8 +26,17 @@ with sources;
         foldsep = " ",
         foldclose = "▸",
         foldinner = " ",
-        stl = "─",
-        stlnc = "─",
+        -- Keep split boundaries and their intersections blank, including
+        -- the statusline cells used between horizontally split windows.
+        stl = " ",
+        stlnc = " ",
+        vert = " ",
+        horiz = " ",
+        vertleft = " ",
+        vertright = " ",
+        horizup = " ",
+        horizdown = " ",
+        verthoriz = " ",
       })
       vim.opt.nrformats:append("unsigned")
     ''
