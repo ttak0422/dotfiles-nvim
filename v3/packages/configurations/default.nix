@@ -128,7 +128,6 @@ let
     nvim-lspconfig = load ./nvim-lspconfig.nix;
     nvim-nio = load ./nvim-nio.nix;
     nvim-notify = load ./nvim-notify.nix;
-    nvim-scrollbar = load ./nvim-scrollbar.nix;
     nvim-spectre = load ./nvim-spectre.nix;
     nvim-surround = load ./nvim-surround.nix;
     nvim-treesitter-textobjects = load ./nvim-treesitter-textobjects.nix;

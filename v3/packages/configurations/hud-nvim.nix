@@ -17,8 +17,9 @@ with sources;
 
     ## 主な機能
     - 文字列・関数・入れ子の部品で行を構成する。
-    - 背景付きの winbar で左にファイル名、リポジトリ名、ブランチ、右に行番号と列番号を表示する。
-    - 左端の4文字は通常時は塗りつぶし、未保存なら `**`、読み取り専用なら `RO`、端末なら `>_` を表示する。
+    - 背景付きの winbar で左にファイル名、リポジトリ名、ブランチ、右に行番号・列番号と表示範囲を示す12文字のバーを表示する。
+    - 全行が収まる場合や幅が足りない場合はバーを省略する。
+    - 左端の4文字は通常時は塗りつぶし、未保存なら `**`、読み取り専用なら `RO`、端末なら `>_` を表示する。端末では行番号・列番号とバーを省略する。
     - 狭いときはブランチ、リポジトリ名の順に省略する。診断と Git 差分は浮動 HUD に残す。
     - イベント単位の更新キャッシュ、幅不足時の優先度、カーソルとの重なり回避を扱う。
 
@@ -66,6 +67,25 @@ with sources;
       local function literal(text)
         return (text:gsub('%%', '%%%%'))
       end
+      local track = 12
+      local function scrollbar(win, buf, available)
+        local total = api.nvim_buf_line_count(buf)
+        if available < track + 2 + #tostring(total) + 4 then return ''' end
+        local height = api.nvim_win_get_height(win)
+        local offset = vim.fn.line('w0') - 1
+        -- Only measure screen rows for short buffers. Never scan a long file on redraw.
+        if total <= height then
+          total = api.nvim_win_text_height(win, {}).all
+          if total <= height then return ''' end
+          local view = vim.fn.winsaveview()
+          offset = api.nvim_win_text_height(win, { end_row = offset, end_vcol = 0 }).all - view.topfill
+        end
+        local size = math.min(track - 1, math.max(1, math.floor(track * height / total + 0.5)))
+        local travel = track - size
+        local progress = math.max(0, math.min(1, offset / (total - height)))
+        local left = math.floor(travel * progress + 0.5)
+        return '  ' .. ('━'):rep(left) .. ('█'):rep(size) .. ('━'):rep(travel - left)
+      end
       function _G.DotfilesHudWinbar()
         -- %{%...%} evaluates in the source window and interprets the returned format.
         local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
@@ -73,13 +93,18 @@ with sources;
         local name, root = api.nvim_buf_get_name(buf), git_root(buf)
         local filename = vim.fn.fnamemodify(name, ':t')
         filename = vim.fn.strtrans(filename ~= ''' and filename or '[No Name]')
-        local cursor = api.nvim_win_get_cursor(win)
-        local ruler = ('%d,%d'):format(cursor[1], cursor[2] + 1)
+        -- Four status cells, a gap on each side of the filename and one right margin.
+        local available = width - displaywidth(filename) - 7
+        local ruler, scroll = "", ""
+        if vim.bo[buf].buftype ~= 'terminal' then
+          local cursor = api.nvim_win_get_cursor(win)
+          ruler = ('%d,%d'):format(cursor[1], cursor[2] + 1)
+          scroll = scrollbar(win, buf, available)
+        end
         local status = vim.b[buf].gitsigns_status_dict
         local branch = status and status.head
         local repo = root and vim.fn.strtrans(vim.fs.basename(root)) or '''
-        -- Four status cells, a gap on each side of the filename and one right margin.
-        local available = width - displaywidth(filename) - 7
+        if scroll ~= ''' then available = available - track - 2 end
         local selected = fit_winbar({
           { text = repo ~= ''' and '  ' .. repo or ''' },
           { text = branch and branch ~= ''' and '  ' .. vim.fn.strtrans(branch) or ''' },
@@ -91,7 +116,7 @@ with sources;
         local title = focused and '%#HudFilename#' or '%#HudMuted#'
         return indicator(buf, focused) .. title .. ' '
           .. '%<' .. literal(filename) .. '%#HudMuted#' .. literal(selected[1] .. selected[2])
-          .. '%=' .. selected[3] .. ' '
+          .. '%=' .. selected[3] .. scroll .. ' '
       end
       local diagnostics = {
         update = { 'DiagnosticChanged' },
@@ -232,6 +257,11 @@ with sources;
           bar = bar_for(win)
           local cursor = api.nvim_win_get_cursor(win)
           local right = ('%d,%d '):format(cursor[1], cursor[2] + 1)
+          local track = bar.str:match('  (%S+) $')
+          if track and track:find('█', 1, true) then
+            assert(vim.fn.strdisplaywidth(track) == 12)
+            right = right .. ' ' .. track .. ' '
+          end
           local gap = api.nvim_win_get_width(win) - vim.fn.strdisplaywidth(expected .. right)
           return bar.str == expected .. (' '):rep(gap) .. right
         end, 10), 'winbar: ' .. vim.inspect(bar) .. ', expected: ' .. expected)
@@ -374,16 +404,45 @@ with sources;
         vim.cmd.only()
         api.nvim_exec_autocmds('WinResized', {})
 
-        -- The ruler ends one cell before the right edge across digit changes.
+        -- The ruler stays immediately to the left of the fixed track.
         edit(plain .. '/x')
         header(nil, 'x')
+        vim.cmd.split()
+        api.nvim_win_set_height(0, 10)
+        vim.wo.scrolloff = 0
+        local function scroll_to(line, command)
+          api.nvim_win_set_cursor(0, { line, 0 })
+          vim.cmd('normal! ' .. command)
+          vim.cmd('redraw!')
+          header(nil, 'x')
+          return bar_for(0).str
+        end
+        assert(vim.endswith(scroll_to(1, 'zt'), '1,1  ██━━━━━━━━━━ '))
+        assert(vim.endswith(scroll_to(50, 'zb'), '50,1  ━━━━━━━━━━██ '))
+        scroll_to(20, 'zz')
         local scans = root_calls
         for _, column in ipairs({ 9, 10, 99, 100, 10, 1 }) do
           api.nvim_win_set_cursor(0, { 20, column - 1 })
           header(nil, 'x')
+          local text = bar_for(0).str
+          assert(vim.endswith(text, '20,' .. column .. '  ━━━━██━━━━━━ '), text)
         end
         assert(root_calls == scans, 'cursor movement must not repeat Git root discovery')
+        api.nvim_buf_set_lines(0, 6, -1, false, {})
+        vim.cmd('normal! Gzt')
+        vim.cmd('redraw!')
+        assert(vim.fn.line('w0') > 1 and not bar_for(0).str:find('█', 1, true))
+        local extra = {}
+        for i = 1, 8 do extra[i] = { { 'extra' } } end
+        api.nvim_buf_set_extmark(0, ns, 1, 0, { virt_lines = extra })
+        vim.cmd('normal! ggzt')
+        vim.cmd('redraw!')
+        assert(bar_for(0).str:find('█', 1, true), 'virtual lines must count toward overflow')
+        vim.bo.modified = false
+        vim.cmd.only()
         vim.cmd.enew()
+        vim.cmd('redraw!')
+        assert(not bar_for(0).str:find('█', 1, true))
         api.nvim_buf_set_lines(0, 0, -1, false, content)
         vim.bo.modified = false
         api.nvim_win_set_cursor(0, { 20, 0 })
@@ -393,12 +452,16 @@ with sources;
         hud.refresh()
         assert(vim.wait(2000, function() return rows() == nil and vim.wo.winbar == ''' end, 10), 'special buffer must stay hidden')
         vim.cmd.enew()
-        api.nvim_open_term(0, {})
+        local channel = api.nvim_open_term(0, {})
+        api.nvim_chan_send(channel, ('output\r\n'):rep(api.nvim_win_get_height(0) + 20))
+        assert(vim.wait(2000, function() return api.nvim_buf_line_count(0) > api.nvim_win_get_height(0) end))
         hud.refresh()
         assert(vim.wait(2000, function()
           local bar = bar_for(0)
           return bar.str:sub(1, 5) == ' >_  ' and bar.highlights[1].group == 'HudTerminal'
         end, 10), 'terminal must have its own four-cell indicator')
+        assert(not bar_for(0).str:find('█', 1, true), 'terminal must hide the scrollbar')
+        assert(not bar_for(0).str:find('%d+,%d+'), 'terminal must hide the ruler')
       end, debug.traceback)
       hud.disable()
       vim.diagnostic.reset(ns)
