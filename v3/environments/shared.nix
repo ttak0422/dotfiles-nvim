@@ -91,6 +91,7 @@ with packages;
             local gui = ${if environment == "neovide" then "true" else "false"}
             assert(vim.env.NVIM_APPNAME == "nvim-v3-${profile}")
             assert(vim.env.SLACKBUF_AUTH_MODE == "${slackbufAuthMode}")
+            assert(vim.o.guicursor:find("t:ver25", 1, true), vim.o.guicursor)
             local image = vim.api.nvim_get_runtime_file("lua/image/init.lua", true)
             assert((#image == 0) == gui, "terminal image plugin must be absent from Neovide")
             local bg = vim.api.nvim_get_runtime_file("plugin/bg.lua", true)
@@ -100,6 +101,9 @@ with packages;
               assert(vim.o.guifont == "PlemolJP Console NF:h15")
             end
             if vim.g.nagi then
+              for _, mode in ipairs({ "n", "x", "s", "i", "c", "t" }) do
+                assert(vim.fn.maparg("<D-v>", mode) ~= "", mode)
+              end
               for _, key in ipairs({ "<C-=>", "<C-+>", "<C-->" }) do
                 assert(vim.fn.maparg(key, "n") ~= "", key)
               end

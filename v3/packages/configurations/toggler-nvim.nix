@@ -161,7 +161,13 @@ with sources;
           end
           -- The managed plugin owns PTY size authority and history reset ACKs.
           local session = "vim_tab" .. vim.api.nvim_get_current_tabpage() .. "_idx" .. index
-          require("pterm").open(session)
+          -- A default cursor is replayed as CSI 0 q, which restores a block in 0.13.0.
+          -- Seed new shells with a bar so snapshots retain it across reattachments.
+          local args
+          if vim.o.guicursor:find("t:ver25", 1, true) then
+            args = { session, "/bin/sh", "-c", [[printf '\033[6 q'; exec "$SHELL"]] }
+          end
+          require("pterm").open(session, args)
           terms[index].buf = vim.api.nvim_get_current_buf()
         end
         vim.api.nvim_create_autocmd("VimResized", {
