@@ -17,8 +17,9 @@ with sources;
 
     ## 主な機能
     - 文字列・関数・入れ子の部品で行を構成する。
-    - ファイル名と相対ディレクトリ、ruler、リポジトリとブランチを winbar に表示する。診断と Git 差分は浮動 HUD に残す。
-    - ruler は以前の `%4d,%-3d` 形式を使い、カラムの桁数が変わっても 3 桁までは表示幅を保つ。
+    - 背景付きの winbar で左にファイル名、リポジトリ名、ブランチ、右に行番号と列番号を表示する。
+    - 左端の4文字は通常時は塗りつぶし、未保存なら `**`、読み取り専用なら `RO`、端末なら `>_` を表示する。
+    - 狭いときはブランチ、リポジトリ名の順に省略する。診断と Git 差分は浮動 HUD に残す。
     - イベント単位の更新キャッシュ、幅不足時の優先度、カーソルとの重なり回避を扱う。
 
     ## 使い方
@@ -39,11 +40,6 @@ with sources;
       local fit_winbar = require('hud.winbar').fit
       local api = vim.api
       local ignored_buftypes = { nofile = true, prompt = true, help = true, quickfix = true }
-      local maven_prefixes = {
-        java = { 'src/main/java/', 'src/test/java/' },
-        kotlin = { 'src/main/kotlin/', 'src/test/kotlin/' },
-        scala = { 'src/main/scala/', 'src/test/scala/' },
-      }
       local git_roots = {}
       -- Share the cached root across the HUD and native winbar.
       local function git_root(buf)
@@ -60,16 +56,15 @@ with sources;
         return cached.root
       end
       local displaywidth = vim.fn.strdisplaywidth
+      local function indicator(buf, focused)
+        local options = vim.bo[buf]
+        if options.buftype == 'terminal' then return '%#HudTerminal# >_ ' end
+        if options.modified then return '%#HudModified# ** ' end
+        if options.readonly or not options.modifiable then return '%#HudReadOnly# RO ' end
+        return focused and '%#HudClean#    ' or '%#HudCleanNC#    '
+      end
       local function literal(text)
         return (text:gsub('%%', '%%%%'))
-      end
-      local function relative_path(buf, name, root)
-        local relative = root and name:sub(#root + 2) or vim.fn.fnamemodify(name, ':.')
-        local path = vim.fn.fnamemodify(relative, ':h')
-        for _, prefix in ipairs(maven_prefixes[vim.bo[buf].filetype] or {}) do
-          if vim.startswith(path, prefix) then path = path:sub(#prefix + 1) end
-        end
-        return path ~= ''' and path or '.'
       end
       function _G.DotfilesHudWinbar()
         -- %{%...%} evaluates in the source window and interprets the returned format.
@@ -78,50 +73,25 @@ with sources;
         local name, root = api.nvim_buf_get_name(buf), git_root(buf)
         local filename = vim.fn.fnamemodify(name, ':t')
         filename = vim.fn.strtrans(filename ~= ''' and filename or '[No Name]')
-        local marker = vim.bo[buf].modified and ' ' or '''
         local cursor = api.nvim_win_get_cursor(win)
-        local ruler = ('%4d,%-3d'):format(cursor[1], cursor[2] + 1)
-        local path = relative_path(buf, name, root)
-        local repo = root and vim.fn.strtrans(vim.fn.fnamemodify(root, ':t')) or '''
+        local ruler = ('%d,%d'):format(cursor[1], cursor[2] + 1)
         local status = vim.b[buf].gitsigns_status_dict
         local branch = status and status.head
-        local right = branch and branch ~= ''' and
-          (repo .. (repo == ''' and ' ' or '  ') .. vim.fn.strtrans(branch)) or repo
-        local function positions(values)
-          local left_width = 1 + displaywidth(values[1] .. values[2])
-          local right_width = 1 + displaywidth(values[4])
-          local mid_width = displaywidth(values[3])
-          local start = math.floor((width - mid_width) / 2)
-          return left_width, start, start + mid_width, right_width
-        end
+        local repo = root and vim.fn.strtrans(vim.fs.basename(root)) or '''
+        -- Four status cells, a gap on each side of the filename and one right margin.
+        local available = width - displaywidth(filename) - 7
         local selected = fit_winbar({
-          { text = marker .. filename },
-          { text = ' ' .. vim.fn.strtrans(path), short = ' ' .. vim.fn.strtrans(vim.fn.pathshorten(path)),
-            priority = 90 },
-          { text = ruler },
-          { text = right },
+          { text = repo ~= ''' and '  ' .. repo or ''' },
+          { text = branch and branch ~= ''' and '  ' .. vim.fn.strtrans(branch) or ''' },
+          { text = ruler, priority = 110 },
         }, function(values)
-          local left_width, start, after, right_width = positions(values)
-          if values[3] == ''' then return left_width + right_width <= width end
-          return left_width < start and after + right_width < width
+          return displaywidth(values[1] .. values[2]) + #values[3] <= available
         end)
-        local _, shown_path, middle, git = unpack(selected)
         local focused = win == tonumber(vim.g.actual_curwin)
-        local filename_hl = '%#' .. (focused and 'Title' or 'WinBarNC') .. '#'
-        local left = ' ' .. (marker ~= ''' and '%#DiagnosticWarn#' .. marker or ''')
-          .. filename_hl .. literal(filename)
-        if shown_path ~= ''' then left = left .. '%#HudPath#' .. literal(shown_path) end
-        local base = focused and 'WinBar' or 'WinBarNC'
-        local normal = '%#' .. base .. '#'
-        local left_width, start, after, right_width = positions(selected)
-        if middle == ''' then
-          if left_width + right_width > width then
-            return filename_hl .. ' %<' .. literal(filename) .. normal .. '%= '
-          end
-          return left .. normal .. '%=' .. literal(git) .. ' '
-        end
-        return left .. normal .. (' '):rep(start - left_width)
-          .. middle .. (' '):rep(width - after - right_width) .. literal(git) .. ' '
+        local title = focused and '%#HudFilename#' or '%#HudMuted#'
+        return indicator(buf, focused) .. title .. ' '
+          .. '%<' .. literal(filename) .. '%#HudMuted#' .. literal(selected[1] .. selected[2])
+          .. '%=' .. selected[3] .. ' '
       end
       local diagnostics = {
         update = { 'DiagnosticChanged' },
@@ -159,8 +129,22 @@ with sources;
       local inactive = {}
       local group = api.nvim_create_augroup('hud-config', { clear = true })
       local function highlights()
-        local path = api.nvim_get_hl(0, { name = 'TelescopeResultsComment', link = false, create = false })
-        api.nvim_set_hl(0, 'HudPath', { link = path.fg and 'TelescopeResultsComment' or 'Comment' })
+        local function color(name)
+          return api.nvim_get_hl(0, { name = name, link = false, create = false })
+        end
+        local normal = color('Normal')
+        local bg = color('NormalFloat').bg
+        if not bg or bg == normal.bg then bg = color('CursorLine').bg end
+        if not bg or bg == normal.bg then bg = vim.o.background == 'light' and 0xeceff1 or 0x303846 end
+        api.nvim_set_hl(0, 'HudFilename', { fg = normal.fg, bg = bg, bold = true })
+        local muted = color('Comment').fg or normal.fg
+        local ink = normal.bg or bg
+        api.nvim_set_hl(0, 'HudMuted', { fg = muted, bg = bg })
+        api.nvim_set_hl(0, 'HudClean', { bg = color('Function').fg or normal.fg })
+        api.nvim_set_hl(0, 'HudCleanNC', { bg = muted })
+        api.nvim_set_hl(0, 'HudModified', { fg = ink, bg = color('DiagnosticWarn').fg or muted, bold = true })
+        api.nvim_set_hl(0, 'HudTerminal', { fg = ink, bg = color('DiagnosticOk').fg or vim.g.terminal_color_2 or muted, bold = true })
+        api.nvim_set_hl(0, 'HudReadOnly', { fg = ink, bg = color('DiagnosticInfo').fg or muted, bold = true })
         for _, item in ipairs({ { 'Added', 10 }, { 'Changed', 12 }, { 'Removed', 9 } }) do
           api.nvim_set_hl(0, 'HudGit' .. item[1], { fg = vim.g['terminal_color_' .. item[2]], bold = true })
         end
@@ -238,31 +222,27 @@ with sources;
       local function bar_for(win)
         return api.nvim_eval_statusline(vim.wo[win].winbar, { winid = win, use_winbar = true, highlights = true })
       end
-      local function header(repository_name, directory, filename, win)
+      local function header(repository_name, filename, win)
         win = win or api.nvim_get_current_win()
-        local expected = ' ' .. filename .. (directory and ' ' .. directory or ''')
+        local marker = vim.bo[api.nvim_win_get_buf(win)].modified and ' ** ' or '    '
+        local expected = marker .. ' ' .. filename .. (repository_name and '  ' .. repository_name or ''')
         local bar
         assert(vim.wait(2000, function()
           if vim.wo[win].winbar == ''' then return false end
           bar = bar_for(win)
-          if bar.str:sub(1, #expected) ~= expected or bar.str:sub(-1) ~= ' ' then return false end
-          return not repository_name or bar.str:sub(-#repository_name - 1) == repository_name .. ' '
+          local cursor = api.nvim_win_get_cursor(win)
+          local right = ('%d,%d '):format(cursor[1], cursor[2] + 1)
+          local gap = api.nvim_win_get_width(win) - vim.fn.strdisplaywidth(expected .. right)
+          return bar.str == expected .. (' '):rep(gap) .. right
         end, 10), 'winbar: ' .. vim.inspect(bar) .. ', expected: ' .. expected)
-        local expected_group = win == api.nvim_get_current_win() and 'Title' or 'WinBarNC'
-        local filename_start = vim.startswith(filename, ' ') and 1 + #' ' or 1
+        assert(bar.highlights[#bar.highlights].group == 'HudMuted', 'ruler must use muted text')
+        local expected_group = win == api.nvim_get_current_win() and 'HudFilename' or 'HudMuted'
+        local filename_start = 1 + #marker
         local actual_group
         for _, hl in ipairs(bar.highlights) do
           if hl.start <= filename_start then actual_group = hl.group end
         end
         assert(actual_group == expected_group, 'filename focus highlight: ' .. vim.inspect(bar.highlights))
-        if directory then
-          assert(vim.iter(bar.highlights):any(function(hl)
-            return hl.group == 'HudPath' and hl.start == 1 + #filename
-          end), 'relative directory needs its own highlight')
-        else
-          assert(not vim.iter(bar.highlights):any(function(hl) return hl.group == 'HudPath' end),
-            'relative path should be omitted')
-        end
       end
       local function status(value)
         vim.b.gitsigns_status_dict = value
@@ -296,26 +276,25 @@ with sources;
         local result = vim.system({ '${pkgs.git}/bin/git', '-C', repository, 'init', '--quiet' }, { text = true }):wait()
         assert(result.code == 0, result.stderr)
         edit(repository .. '/src/example/Example.txt')
-        header('repository', 'src/example', 'Example.txt')
-        -- Follow the theme's muted-path role when present; Comment is visible without Telescope.
-        api.nvim_set_hl(0, 'TelescopeResultsComment', {})
-        api.nvim_exec_autocmds('ColorScheme', {})
-        assert(api.nvim_get_hl(0, { name = 'HudPath' }).link == 'Comment')
-        assert(api.nvim_get_hl(0, { name = 'HudPath', link = false }).fg)
-        api.nvim_set_hl(0, 'TelescopeResultsComment', { fg = '#567890' })
-        api.nvim_exec_autocmds('ColorScheme', {})
-        assert(api.nvim_get_hl(0, { name = 'HudPath' }).link == 'TelescopeResultsComment')
-        assert(api.nvim_get_hl(0, { name = 'HudPath', link = false }).fg == 0x567890)
-        header('repository', 'src/example', 'Example.txt')
+        header('repository', 'Example.txt')
         for _, background in ipairs({ 'light', 'dark' }) do
           vim.o.background = background
           vim.cmd.colorscheme('sorairo')
-          assert(api.nvim_get_hl(0, { name = 'HudPath', link = false }).fg)
-          header('repository', 'src/example', 'Example.txt')
+          local bg = api.nvim_get_hl(0, { name = 'HudFilename', link = false }).bg
+          assert(bg and bg ~= api.nvim_get_hl(0, { name = 'Normal', link = false }).bg)
+          assert(api.nvim_get_hl(0, { name = 'HudMuted', link = false }).bg == bg)
+          local inactive_bg = api.nvim_get_hl(0, { name = 'HudCleanNC' }).bg
+          assert(inactive_bg == api.nvim_get_hl(0, { name = 'HudMuted' }).fg)
+          assert(inactive_bg ~= api.nvim_get_hl(0, { name = 'HudClean' }).bg)
+          for _, name in ipairs({ 'HudClean', 'HudCleanNC', 'HudModified', 'HudReadOnly', 'HudTerminal' }) do
+            local badge = api.nvim_get_hl(0, { name = name, link = false })
+            assert(badge.bg and badge.bg ~= bg and badge.fg ~= badge.bg, name)
+          end
+          header('repository', 'Example.txt')
         end
         api.nvim_buf_set_lines(0, 0, 1, false, { 'changed' })
         api.nvim_exec_autocmds('OptionSet', { pattern = 'modified' })
-        header('repository', 'src/example', ' Example.txt')
+        header('repository', 'Example.txt')
         vim.bo.modified = false
         api.nvim_exec_autocmds('OptionSet', { pattern = 'modified' })
         status({ head = 'hud-test', added = 2, changed = 3, removed = 4 })
@@ -337,52 +316,71 @@ with sources;
         resized(80)
         expect({ ' 1  1   1' })
         assert(vim.wait(2000, function() return rows(source) == nil end, 10))
-        header('repository  hud-test', 'src/example', 'Example.txt', source)
-        header('repository  hud-test', 'src/example', 'Example.txt')
-        resized(54)
-        header('repository  hud-test', 's/example', 'Example.txt')
-        resized(18)
-        header(nil, nil, 'Example.txt')
+        header('repository  hud-test', 'Example.txt', source)
+        header('repository  hud-test', 'Example.txt')
+        local split = api.nvim_get_current_win()
+        assert(bar_for(source).highlights[1].group == 'HudCleanNC')
+        api.nvim_set_current_win(source)
+        assert(bar_for(source).highlights[1].group == 'HudClean')
+        assert(bar_for(split).highlights[1].group == 'HudCleanNC')
+        api.nvim_set_current_win(split)
+        local clean = bar_for(0).str
+        local function check_indicator(text, group)
+          local bar = bar_for(0)
+          assert(bar.str == text .. clean:sub(5), 'Indicator shifted the winbar')
+          assert(bar.highlights[1].group == group, vim.inspect(bar.highlights))
+        end
+        check_indicator('    ', 'HudClean')
+        vim.bo.readonly = true
+        check_indicator(' RO ', 'HudReadOnly')
+        vim.bo.modified = true
+        check_indicator(' ** ', 'HudModified')
+        vim.bo.modified, vim.bo.readonly = false, false
+        vim.bo.modifiable = false
+        check_indicator(' RO ', 'HudReadOnly')
+        vim.bo.modifiable = true
+        check_indicator('    ', 'HudClean')
+        resized(34)
+        header('repository', 'Example.txt')
+        resized(22)
+        header(nil, 'Example.txt')
         vim.cmd.only()
         api.nvim_exec_autocmds('WinResized', {})
         diagnostics(false)
         status({})
         api.nvim_buf_set_name(0, repository .. '/Renamed.txt')
         api.nvim_exec_autocmds('BufFilePost', {})
-        header('repository', '.', 'Renamed.txt')
+        header('repository', 'Renamed.txt')
         edit(repository .. '/日本語/例.txt')
-        header('repository', '日本語', '例.txt')
+        header('repository', '例.txt')
         edit(repository .. '/src/main/java/org/example/Example.java')
         vim.bo.filetype = 'java'
-        header('repository', 'org/example', 'Example.java')
+        header('repository', 'Example.java')
 
         vim.fn.mkdir(plain, 'p')
         vim.cmd.cd(vim.fn.fnameescape(plain))
         edit(plain .. '/notes/Notes.txt')
         vim.cmd.cd(vim.fn.fnameescape(plain .. '/notes'))
-        header(nil, '.', 'Notes.txt')
+        header(nil, 'Notes.txt')
         vim.cmd.cd(vim.fn.fnameescape(repository))
-        header(nil, plain .. '/notes', 'Notes.txt')
+        header(nil, 'Notes.txt')
         vim.cmd.cd(vim.fn.fnameescape(plain))
         local directory = 'directory-that-does-not-fit'
         edit(plain .. '/' .. directory .. '/Clipped.txt')
-        header(nil, directory, 'Clipped.txt')
+        header(nil, 'Clipped.txt')
         vim.cmd.vsplit()
-        resized(18)
-        header(nil, nil, 'Clipped.txt')
+        resized(22)
+        header(nil, 'Clipped.txt')
         vim.cmd.only()
         api.nvim_exec_autocmds('WinResized', {})
 
-        -- Verify true centering even when the left and right text differ in length.
+        -- The ruler ends one cell before the right edge across digit changes.
         edit(plain .. '/x')
-        header(nil, '.', 'x')
+        header(nil, 'x')
         local scans = root_calls
         for _, column in ipairs({ 9, 10, 99, 100, 10, 1 }) do
           api.nvim_win_set_cursor(0, { 20, column - 1 })
-          local formatted = ('%4d,%-3d'):format(20, column)
-          local win = api.nvim_get_current_win()
-          local start = math.floor((api.nvim_win_get_width(win) - #formatted) / 2) + 1
-          assert(bar_for(win).str:sub(start, start + #formatted - 1) == formatted, 'ruler is not centered')
+          header(nil, 'x')
         end
         assert(root_calls == scans, 'cursor movement must not repeat Git root discovery')
         vim.cmd.enew()
@@ -390,10 +388,17 @@ with sources;
         vim.bo.modified = false
         api.nvim_win_set_cursor(0, { 20, 0 })
         api.nvim_exec_autocmds('CursorMoved', {})
-        header(nil, '.', '[No Name]')
+        header(nil, '[No Name]')
         vim.bo.buftype = 'nofile'
         hud.refresh()
         assert(vim.wait(2000, function() return rows() == nil and vim.wo.winbar == ''' end, 10), 'special buffer must stay hidden')
+        vim.cmd.enew()
+        api.nvim_open_term(0, {})
+        hud.refresh()
+        assert(vim.wait(2000, function()
+          local bar = bar_for(0)
+          return bar.str:sub(1, 5) == ' >_  ' and bar.highlights[1].group == 'HudTerminal'
+        end, 10), 'terminal must have its own four-cell indicator')
       end, debug.traceback)
       hud.disable()
       vim.diagnostic.reset(ns)
