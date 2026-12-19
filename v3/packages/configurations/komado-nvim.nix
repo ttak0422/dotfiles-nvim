@@ -136,12 +136,16 @@ in
             { provider = pair(4, row), hl = "DiagnosticInfo" }
           )
         end
+        local weekdays = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" }
         face[5] = utils.center(
           { provider = function(self)
             local hour = tonumber(self.clock_time:sub(1, 2))
             return hour >= 6 and hour < 18 and "  " or "  "
           end, hl = "Special" },
-          { provider = function(self) return os.date("%a  %m/%d", self.clock_now):upper() end, hl = "Identifier" }
+          { provider = function(self)
+            local date = os.date("*t", self.clock_now)
+            return string.format("%s  %02d/%02d", weekdays[date.wday], date.month, date.day)
+          end, hl = "Identifier" }
         )
 
         -- LoadAvg の KomadoTick で毎分再描画される。幅と配色はリサイズ・テーマ変更時にも再評価する。
