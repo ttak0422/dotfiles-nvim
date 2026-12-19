@@ -158,7 +158,11 @@ let
       dependPlugins = [ definitions.goda-skk-vim ];
       lazy = true;
       onModules = [ "glyph" ];
-      config = ''require("glyph").setup()'';
+      config =
+        if environment == "nagi" then
+          ''require("glyph").setup({ graph = { mode = "kitty" } })''
+        else
+          ''require("glyph").setup()'';
     };
     slackbuf = {
       plugin = sources.slackbuf;
