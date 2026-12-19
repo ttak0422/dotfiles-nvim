@@ -88,16 +88,16 @@ with packages;
             else if environment == "nagi" then "vim.g.nagi = true"
             else "";
           script = ''
-            local gui = ${if environment == "neovide" then "true" else "false"}
+            local gui = vim.g.neovide == true or vim.g.nagi == true
             assert(vim.env.NVIM_APPNAME == "nvim-v3-${profile}")
             assert(vim.env.SLACKBUF_AUTH_MODE == "${slackbufAuthMode}")
             assert(vim.o.guicursor:find("t:ver25", 1, true), vim.o.guicursor)
             local image = vim.api.nvim_get_runtime_file("lua/image/init.lua", true)
-            assert((#image == 0) == gui, "terminal image plugin must be absent from Neovide")
+            assert((#image == 0) == gui, "unexpected terminal image plugin selection")
             local bg = vim.api.nvim_get_runtime_file("plugin/bg.lua", true)
-            assert((#bg == 0) == gui, "terminal color plugin must be absent from Neovide")
-            assert((vim.fn.exists(":ToggleNeovideBlur") == 2) == gui)
-            if gui or vim.g.nagi then
+            assert((#bg == 0) == gui, "unexpected terminal color plugin selection")
+            assert((vim.fn.exists(":ToggleNeovideBlur") == 2) == (vim.g.neovide == true))
+            if gui then
               assert(vim.o.guifont == "PlemolJP Console NF:h15")
             end
             if vim.g.nagi then
@@ -108,7 +108,7 @@ with packages;
                 assert(vim.fn.maparg(key, "n") ~= "", key)
               end
             end
-            if gui then
+            if vim.g.neovide then
               assert(vim.g.neovide_padding_top == 10)
               assert(vim.fn.maparg("<D-v>", "i") ~= "")
             else

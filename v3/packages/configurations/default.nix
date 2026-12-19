@@ -220,7 +220,7 @@ let
     win-box-nvim = load ./win-box-nvim.nix;
     worktab-nvim = load ./worktab-nvim.nix;
     zen-nvim = load ./zen-nvim.nix;
-  } // lib.optionalAttrs (environment != "neovide") {
+  } // lib.optionalAttrs (builtins.elem environment [ "default" "biz" ]) {
     bg-nvim = load ./bg-nvim.nix;
     image-nvim = load ./image-nvim.nix;
   };

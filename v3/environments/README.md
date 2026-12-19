@@ -10,11 +10,11 @@ The profiles share `shared.nix`, core, and the same plugin definitions.
 - `nix build .#v3/neovide`: the dedicated `bin/nvim` wrapper, suitable for an existing Neovide with `--neovim-bin ./result/bin/nvim`.
 
 The profiles currently retain the existing aarch64-darwin support boundary.
-Each profile sets its own `NVIM_APPNAME`. Nagi uses `nvim-v3-nagi` and keeps
-image.nvim and bg.nvim enabled. Nagi reads its own window settings from
+Each profile sets its own `NVIM_APPNAME`. Nagi uses `nvim-v3-nagi` and
+reads its own window settings from
 `$XDG_CONFIG_HOME/nagi/config.toml` (default `~/.config/nagi/config.toml`).
-Neovide excludes the terminal-graphics image.nvim and terminal-color bg.nvim
-from the dependency graph, including Obsidian's optional image dependency.
+GUI profiles exclude image.nvim and bg.nvim, including the optional image
+dependency of Obsidian. Their terminal backends require a TTY at startup.
 Image clipboard operations (img-clip.nvim) remain available.
 
 Neovide settings live in `neovide-settings.nix`; shared core has no GUI settings.
