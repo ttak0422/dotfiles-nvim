@@ -16,7 +16,7 @@ with sources;
     Vim の `%` を言語固有の対応する語句へ拡張し、移動と強調表示を行う。
 
     ## 主な機能
-    - 対応する括弧・語句の強調と画面外の対応箇所の表示。
+    - 対応する括弧・語句を強調する。画面外の対応箇所はポップアップ表示しない。
     - 対応箇所をたどるモーションと textobject。
 
     ## 使い方
@@ -37,7 +37,7 @@ with sources;
     end
   '';
   config = luaConfig ''
-    vim.g.matchup_matchparen_offscreen = { method = "popup" }
+    vim.g.matchup_matchparen_offscreen = vim.empty_dict()
     vim.g.matchup_treesitter_stopline = 500
   '';
 }
