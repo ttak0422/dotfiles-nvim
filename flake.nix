@@ -74,7 +74,7 @@
       inputs.nixpkgs.follows = "v3-nixpkgs";
     };
     v3-track = {
-      url = "github:ttak0422/track";
+      url = "github:ttak0422/track/v1";
       inputs.nixpkgs.follows = "v3-nixpkgs";
     };
   };
