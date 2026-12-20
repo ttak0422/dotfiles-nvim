@@ -134,9 +134,9 @@ in
         local face = {}
         for row = 1, 4 do
           face[row] = utils.center(
-            { provider = pair(1, row), hl = "Identifier" },
-            { provider = function(self) return self.clock_colon[row] end, hl = "Special" },
-            { provider = pair(4, row), hl = "DiagnosticInfo" }
+            { provider = pair(1, row) },
+            { provider = function(self) return self.clock_colon[row] end },
+            { provider = pair(4, row) }
           )
         end
         local weekdays = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" }
@@ -144,14 +144,14 @@ in
           { provider = function(self)
             local hour = tonumber(self.clock_time:sub(1, 2))
             return hour >= 6 and hour < 18 and "  " or "  "
-          end, hl = "Special" },
+          end },
           { provider = function(self)
             local date = os.date("*t", self.clock_now)
             return string.format("%s  %02d/%02d", weekdays[date.wday], date.month, date.day)
-          end, hl = "Identifier" }
+          end }
         )
 
-        -- LoadAvg の KomadoTick で毎分再描画される。幅と配色はリサイズ・テーマ変更時にも再評価する。
+        -- LoadAvg の KomadoTick で毎分再描画される。リサイズ時にも幅を再評価する。
         Clock = {
           init = function(self)
             self.clock_now = os.time()
@@ -163,7 +163,6 @@ in
             -- 時・分は各 11 セル、区切りは奇数幅で 5 セル、偶数幅で 6 セル。
             condition = function(self) return sidebar_width(self) < 27 or vim.o.ambiwidth == "double" end,
             provider = function(self) return self.clock_time end,
-            hl = "DiagnosticInfo",
           })),
           face,
         }
