@@ -40,6 +40,7 @@ in
     ## 主な機能
     - テキスト・ハイライト・行アクションの宣言的な組み立て。
     - イベントによる更新とタブ間で共有するサイドバー。
+    - `window.sticky = true` で左端の高さを保ち、quickfix を編集領域の下に表示する。
 
     ## 使い方
     `require("komado").setup({ root = ... })` で内容を定義し、`open()`・`close()`・`toggle()`・`redraw()` で操作する。README のキーマップやコマンドは設定例であり、標準では登録されない。
@@ -51,7 +52,7 @@ in
     README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/5f392f172f28b5212899b19877ce74e2a85fda7e/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/b3412b4c1ec4053b026fea0b057c60e2ca3621b7/README.md)
   '';
   dependPlugins = lib.optional hasAgentTimeline definitions.track ++ [ definitions.worktab-nvim ];
   extraPackages = [ mimori ];
@@ -790,7 +791,7 @@ in
       local MimoriStatus = require("mimori.komado").setup()
 
       komado.setup({
-        window = { position = "left", size = { ratio = 0.2, min = 32, max = 40 }, padding = 1 },
+        window = { position = "left", sticky = true, size = { ratio = 0.2, min = 32, max = 40 }, padding = 1 },
         mappings = {
           q = function()
             komado.close()
@@ -827,6 +828,49 @@ in
       vim.api.nvim_create_user_command("PomodoroReset", pomodoro.reset, {})
     ''
   );
+  tests.komado-sticky-quickfix = luaCheck {
+    name = "komado-sticky-quickfix";
+    ui = true;
+    script = ''
+      local api = vim.api
+      vim.cmd("KomadoToggle")
+      local sidebar = require("komado").get_state().winid
+      api.nvim_win_set_width(sidebar, 37)
+      local left = api.nvim_get_current_win()
+      local editor_col = api.nvim_win_get_position(left)[2]
+      local editor_width = api.nvim_win_get_width(left)
+      local height = api.nvim_win_get_height(sidebar)
+      vim.cmd("rightbelow 53vnew")
+      local right = api.nvim_get_current_win()
+      local left_width = api.nvim_win_get_width(left)
+      vim.fn.setqflist({ { bufnr = api.nvim_get_current_buf(), lnum = 1, text = "fixture" } })
+
+      local function toggle()
+        api.nvim_feedkeys(vim.keycode("<Leader>tq"), "mx", false)
+      end
+      local function quickfix()
+        return vim.fn.getqflist({ winid = 0 }).winid
+      end
+      local function check_widths()
+        assert(api.nvim_win_get_width(sidebar) == 37 and api.nvim_win_get_width(right) == 53
+          and api.nvim_win_get_width(left) == left_width, "Keep the manually sized columns")
+      end
+      for _, direct in ipairs({ false, true }) do
+        if direct then vim.cmd.copen() else toggle() end
+        assert(vim.wait(1000, function()
+          return quickfix() ~= 0 and api.nvim_win_get_height(sidebar) == height
+        end), "Komado must stay full height with quickfix open")
+        local qf = quickfix()
+        assert(api.nvim_win_get_position(qf)[2] == editor_col and api.nvim_win_get_width(qf) == editor_width,
+          "Quickfix must span both editors to the right of Komado")
+        assert(api.nvim_get_current_win() == (direct and qf or right), "Keep the opener's focus behavior")
+        check_widths()
+        if direct then vim.cmd.cclose() else toggle() end
+        assert(quickfix() == 0 and api.nvim_get_current_win() == right, "Close quickfix in the original editor")
+        check_widths()
+      end
+    '';
+  };
   tests.komado-clock = luaCheck {
     name = "komado-clock";
     script = ''

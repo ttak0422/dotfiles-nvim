@@ -724,11 +724,11 @@
         "owner": "ttak0422",
         "repo": "komado.nvim"
       },
-      "branch": "main",
+      "branch": "feat/sticky-sidebar",
       "submodules": false,
-      "revision": "5f392f172f28b5212899b19877ce74e2a85fda7e",
-      "url": "https://github.com/ttak0422/komado.nvim/archive/5f392f172f28b5212899b19877ce74e2a85fda7e.tar.gz",
-      "hash": "sha256-7INhbaDSy7uIeojJSJvZ+JMftlAEic6rSo+56ulLzSg="
+      "revision": "b3412b4c1ec4053b026fea0b057c60e2ca3621b7",
+      "url": "https://github.com/ttak0422/komado.nvim/archive/b3412b4c1ec4053b026fea0b057c60e2ca3621b7.tar.gz",
+      "hash": "sha256-UaCcAtwViOmTys4pDsG8LI/zYRHmE6jtF7o0fZaQxm8="
     },
     "kotlin.nvim": {
       "type": "Git",
