@@ -128,11 +128,14 @@ in
           end
         end
 
+        -- 7 段のうち 3・5 段目に点を置く。偶数幅では左右の半セルを合わせて中央に描く。
+        local odd_colon = { "     ", "  ▀  ", "  ▀  ", "     " }
+        local even_colon = { "      ", "  ▝▘  ", "  ▝▘  ", "      " }
         local face = {}
         for row = 1, 4 do
           face[row] = utils.center(
             { provider = pair(1, row), hl = "Identifier" },
-            { provider = (row == 2 or row == 3) and "    " or "     ", hl = "Special" },
+            { provider = function(self) return self.clock_colon[row] end, hl = "Special" },
             { provider = pair(4, row), hl = "DiagnosticInfo" }
           )
         end
@@ -153,10 +156,11 @@ in
           init = function(self)
             self.clock_now = os.time()
             self.clock_time = os.date("%H:%M", self.clock_now)
+            self.clock_colon = sidebar_width(self) % 2 == 0 and even_colon or odd_colon
           end,
           fallthrough = false,
           utils.center(Line({
-            -- 時・分は各 11 セル、区切りは 5 セル。
+            -- 時・分は各 11 セル、区切りは奇数幅で 5 セル、偶数幅で 6 セル。
             condition = function(self) return sidebar_width(self) < 27 or vim.o.ambiwidth == "double" end,
             provider = function(self) return self.clock_time end,
             hl = "DiagnosticInfo",
@@ -824,6 +828,31 @@ in
       vim.api.nvim_create_user_command("PomodoroReset", pomodoro.reset, {})
     ''
   );
+  tests.komado-clock = luaCheck {
+    name = "komado-clock";
+    script = ''
+      vim.cmd("KomadoToggle")
+      local sidebar = require("komado.state").get()
+      local function check(width, dot)
+        vim.api.nvim_win_set_width(sidebar.winid, width)
+        vim.api.nvim_exec_autocmds("WinResized", {})
+        local cells = vim.fn.strdisplaywidth(dot)
+        local start = (width - cells) / 2
+        assert(vim.wait(1000, function()
+          local lines = vim.api.nvim_buf_get_lines(sidebar.bufnr, 0, -1, false)
+          for i, line in ipairs(lines) do
+            if line:match("%u%u%u  %d%d/%d%d$") then
+              return vim.fn.strcharpart(lines[i - 3], start, cells) == dot
+                and vim.fn.strcharpart(lines[i - 2], start, cells) == dot
+            end
+          end
+        end), "Clock separator must be centered at width " .. width)
+      end
+      check(40, "▝▘")
+      check(39, "▀")
+      check(32, "▝▘")
+    '';
+  };
   tests.komado-pomodoro = luaCheck {
     name = "komado-pomodoro";
     script = ''
@@ -1026,13 +1055,6 @@ in
       preview("● Task fixture", "詳細" .. string.rep("検", 55), math.min(80, vim.o.columns - 2))
       preview("Report fixture", report_time .. "  Report fixture")
 
-      local function check_clock_center()
-        local _, line = find_line("")
-        local prefix = assert(line and line:match("^(.-)"), "Missing clock separator")
-        assert(vim.fn.strdisplaywidth(prefix) == math.floor((vim.api.nvim_win_get_width(sidebar_win) - 1) / 2),
-          "Clock must stay centered in Komado")
-      end
-      check_clock_center()
       local _, before_bar = find_line("██")
       vim.api.nvim_win_set_width(sidebar_win, vim.api.nvim_win_get_width(sidebar_win) + 8)
       -- The check runs in one Lua RPC call, before the UI loop emits WinResized.
@@ -1046,7 +1068,6 @@ in
       local _, wider_bar = find_line("██")
       assert(vim.fn.strdisplaywidth(wider_bar) == vim.api.nvim_win_get_width(sidebar_win) - 1,
         "Progress bar must use the padded content width")
-      check_clock_center()
       vim.cmd("wincmd L")
       assert(vim.fn.win_screenpos(sidebar_win)[2] > 1, "Test an offset sidebar")
       preview("● Task fixture", "詳細" .. string.rep("検", 55), math.min(80, vim.o.columns - 2))
