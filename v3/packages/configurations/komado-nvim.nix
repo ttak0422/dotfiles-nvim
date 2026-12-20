@@ -10,13 +10,14 @@
 with sources;
 let
   mimori = inputs'.v3-mimori.packages.default;
+  # Track v1 retired project timelines. Its note timeline has a different API.
+  hasAgentTimeline = builtins.pathExists "${sources.track.src}/lua/track/agent_timeline.lua";
 in
 {
   plugin = sources.komado-nvim;
   lazy = true;
   onCommands = [
     "KomadoToggle"
-    "KomadoTimeline"
     "MimoriAll"
     "MimoriRefresh"
     "MimoriStatus"
@@ -25,7 +26,7 @@ in
     "PomodoroPause"
     "PomodoroSkip"
     "PomodoroReset"
-  ];
+  ] ++ lib.optional hasAgentTimeline "KomadoTimeline";
   onModules = [
     "komado"
     "mimori"
@@ -43,25 +44,24 @@ in
     ## 使い方
     `require("komado").setup({ root = ... })` で内容を定義し、`open()`・`close()`・`toggle()`・`redraw()` で操作する。README のキーマップやコマンドは設定例であり、標準では登録されない。
 
+    ${lib.optionalString hasAgentTimeline ''
     `:KomadoTimeline [project-id]` selects a Track project from the configured vault (`~/track/`). In the sidebar, `t` selects a project for the current tab, `K` previews the current Timeline row, and `r` refreshes. Unassigned tabs hide the Timeline section; `:KomadoTimeline!` clears the current tab's selection. Tasks and recent updates use local timestamps. Only the currently visible Timeline polls, every five seconds. In the project picker, Ctrl-o uses an exact project ID from the prompt, while Enter uses the selected result. No project is created or changed automatically.
-
+    ''}
     ## 要件
-    This configuration uses Track and its bundled CLI. README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
+    README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
 
     ## 出典
     - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/5f392f172f28b5212899b19877ce74e2a85fda7e/README.md)
   '';
-  dependPlugins = [
-    definitions.track
-    definitions.worktab-nvim
-  ];
+  dependPlugins = lib.optional hasAgentTimeline definitions.track ++ [ definitions.worktab-nvim ];
   extraPackages = [ mimori ];
-  preConfig = luaConfig (''
+  preConfig = luaConfig (lib.optionalString hasAgentTimeline ''
     package.preload["dotfiles.komado_timeline_picker"] = function()
       return dofile("${../support/telescope/komado-timeline.lua}")(
         dofile("${../support/telescope/open-from-prompt.lua}")
       )
     end
+  '' + ''
     package.preload["mimori.client"] = function() return dofile("${../support/mimori/client.lua}") end
     package.preload["mimori.labels"] = function() return dofile("${../support/mimori/labels.lua}") end
     package.preload["mimori.komado"] = function() return dofile("${../support/mimori/komado.lua}") end
@@ -627,6 +627,7 @@ in
         }
       end
 
+    '' + lib.optionalString hasAgentTimeline ''
       local timeline_model = require("track.agent_timeline")
       local timeline_render = dofile("${../support/track-timeline.lua}")
       local timelines, timeline_requests = {}, {}
@@ -782,6 +783,7 @@ in
         select_timeline(opts.args)
       end, { nargs = "?", bang = true, desc = "Select a Track project for this tab (bang clears it)" })
 
+    '' + ''
       local MimoriStatus = require("mimori.komado").setup()
 
       komado.setup({
@@ -790,9 +792,9 @@ in
           q = function()
             komado.close()
           end,
-          t = function() select_timeline(nil, true) end,
+          ${lib.optionalString hasAgentTimeline "t = function() select_timeline(nil, true) end,"}
           r = function()
-            refresh_timeline()
+            ${lib.optionalString hasAgentTimeline "refresh_timeline()"}
             require("mimori.client").refresh()
             komado.redraw()
           end,
@@ -800,7 +802,7 @@ in
         root = {
           CurrentTab,
           Separator,
-          Timeline,
+          ${lib.optionalString hasAgentTimeline "Timeline,"}
           MimoriStatus,
           utils.vertical_align(),
           GitStatus,
@@ -825,7 +827,9 @@ in
   tests.komado-pomodoro = luaCheck {
     name = "komado-pomodoro";
     script = ''
+      assert(vim.fn.exists(":KomadoTimeline") == ${if hasAgentTimeline then "2" else "0"})
       vim.cmd("KomadoToggle")
+      assert(vim.fn.exists(":KomadoTimeline") == ${if hasAgentTimeline then "2" else "0"})
       local sidebar = require("komado.state").get()
       local function check(label, marks, time, bar)
         assert(vim.wait(1000, function()
@@ -857,11 +861,11 @@ in
       check("READY", "      ", "25:00", "─")
     '';
   };
-  tests.komado-timeline-picker = luaCheck {
+  tests.${if hasAgentTimeline then "komado-timeline-picker" else null} = luaCheck {
     name = "komado-timeline-picker";
     script = builtins.readFile ../checks/komado-timeline-picker.lua;
   };
-  tests.komado-timeline-lifecycle = luaCheck {
+  tests.${if hasAgentTimeline then "komado-timeline-lifecycle" else null} = luaCheck {
     name = "komado-timeline-lifecycle";
     preInit = ''
       _G.timeline_test = { views = {}, lists = 0 }
