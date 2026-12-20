@@ -166,7 +166,8 @@ let
     };
     slackbuf = {
       plugin = sources.slackbuf;
-      dependPlugins = [ definitions.goda-vim definitions.telescope-nvim ];
+      # SlackBuf's picker loads telescope.pickers on demand via onModules.
+      dependPlugins = [ definitions.goda-vim ];
       config = ''
         vim.g.slackbuf_confirm_send = false
         require("slackbuf").setup({

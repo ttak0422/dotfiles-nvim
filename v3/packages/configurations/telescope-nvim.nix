@@ -86,10 +86,12 @@ let
           "Ctrl-o must use the prompt instead of opening the fuzzy match")
         require("telescope").extensions.pterm.sessions({ previewer = false, default_text = "fixture" })
         prompt = vim.api.nvim_get_current_buf()
+        -- The global selection can still refer to the previous picker.
+        local sessions = state.get_current_picker(prompt)
         assert(vim.wait(3000, function()
-          local entry = state.get_selected_entry()
+          local entry = sessions:get_selection()
           return state.get_current_line() == "fixture" and entry and entry.value == "fixture/test session"
-        end, 10))
+        end, 10), "the new session picker did not select its fixture")
         local close = assert(vim.fn.maparg("<C-x>", "n", false, true).callback)
         local confirm = vim.fn.confirm
         local prompted = false
@@ -361,6 +363,15 @@ in
   );
   tests.telescope-first-pterm-grep = ptermMappingCheck "fT" "grep";
   tests.telescope-first-pterm-sessions = ptermMappingCheck "ft" "sessions";
+  tests.telescope-first-slackbuf = luaCheck {
+    name = "telescope-first-slackbuf";
+    script = ''
+      assert(not package.loaded.telescope, "SlackBuf loaded Telescope at startup")
+      local picker = require("slackbuf.picker").open("Channels", {}, tostring, function() end)
+      assert(picker and vim.bo.filetype == "TelescopePrompt", "SlackBuf failed to open Telescope")
+      picker.close()
+    '';
+  };
   tests.telescope-open-from-prompt = luaCheck {
     name = "telescope-open-from-prompt";
     script = builtins.readFile ../checks/telescope-open-from-prompt.lua;

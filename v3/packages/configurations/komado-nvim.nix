@@ -10,13 +10,14 @@
 with sources;
 let
   mimori = inputs'.v3-mimori.packages.default;
+  # Track v1 retired project timelines. Its note timeline has a different API.
+  hasAgentTimeline = builtins.pathExists "${sources.track.src}/lua/track/agent_timeline.lua";
 in
 {
   plugin = sources.komado-nvim;
   lazy = true;
   onCommands = [
     "KomadoToggle"
-    "KomadoTimeline"
     "MimoriAll"
     "MimoriRefresh"
     "MimoriStatus"
@@ -25,7 +26,7 @@ in
     "PomodoroPause"
     "PomodoroSkip"
     "PomodoroReset"
-  ];
+  ] ++ lib.optional hasAgentTimeline "KomadoTimeline";
   onModules = [
     "komado"
     "mimori"
@@ -39,29 +40,29 @@ in
     ## 主な機能
     - テキスト・ハイライト・行アクションの宣言的な組み立て。
     - イベントによる更新とタブ間で共有するサイドバー。
+    - `window.sticky = true` で左端の高さを保ち、quickfix を編集領域の下に表示する。
 
     ## 使い方
     `require("komado").setup({ root = ... })` で内容を定義し、`open()`・`close()`・`toggle()`・`redraw()` で操作する。README のキーマップやコマンドは設定例であり、標準では登録されない。
 
+    ${lib.optionalString hasAgentTimeline ''
     `:KomadoTimeline [project-id]` selects a Track project from the configured vault (`~/track/`). In the sidebar, `t` selects a project for the current tab, `K` previews the current Timeline row, and `r` refreshes. Unassigned tabs hide the Timeline section; `:KomadoTimeline!` clears the current tab's selection. Tasks and recent updates use local timestamps. Only the currently visible Timeline polls, every five seconds. In the project picker, Ctrl-o uses an exact project ID from the prompt, while Enter uses the selected result. No project is created or changed automatically.
-
+    ''}
     ## 要件
-    This configuration uses Track and its bundled CLI. README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
+    README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/5f392f172f28b5212899b19877ce74e2a85fda7e/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/b3412b4c1ec4053b026fea0b057c60e2ca3621b7/README.md)
   '';
-  dependPlugins = [
-    definitions.track
-    definitions.worktab-nvim
-  ];
+  dependPlugins = lib.optional hasAgentTimeline definitions.track ++ [ definitions.worktab-nvim ];
   extraPackages = [ mimori ];
-  preConfig = luaConfig (''
+  preConfig = luaConfig (lib.optionalString hasAgentTimeline ''
     package.preload["dotfiles.komado_timeline_picker"] = function()
       return dofile("${../support/telescope/komado-timeline.lua}")(
         dofile("${../support/telescope/open-from-prompt.lua}")
       )
     end
+  '' + ''
     package.preload["mimori.client"] = function() return dofile("${../support/mimori/client.lua}") end
     package.preload["mimori.labels"] = function() return dofile("${../support/mimori/labels.lua}") end
     package.preload["mimori.komado"] = function() return dofile("${../support/mimori/komado.lua}") end
@@ -128,12 +129,15 @@ in
           end
         end
 
+        -- 7 段のうち 3・5 段目に点を置く。偶数幅では左右の半セルを合わせて中央に描く。
+        local odd_colon = { "     ", "  ▀  ", "  ▀  ", "     " }
+        local even_colon = { "      ", "  ▝▘  ", "  ▝▘  ", "      " }
         local face = {}
         for row = 1, 4 do
           face[row] = utils.center(
-            { provider = pair(1, row), hl = "Identifier" },
-            { provider = (row == 2 or row == 3) and "    " or "     ", hl = "Special" },
-            { provider = pair(4, row), hl = "DiagnosticInfo" }
+            { provider = pair(1, row) },
+            { provider = function(self) return self.clock_colon[row] end },
+            { provider = pair(4, row) }
           )
         end
         local weekdays = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" }
@@ -141,25 +145,25 @@ in
           { provider = function(self)
             local hour = tonumber(self.clock_time:sub(1, 2))
             return hour >= 6 and hour < 18 and "  " or "  "
-          end, hl = "Special" },
+          end },
           { provider = function(self)
             local date = os.date("*t", self.clock_now)
             return string.format("%s  %02d/%02d", weekdays[date.wday], date.month, date.day)
-          end, hl = "Identifier" }
+          end }
         )
 
-        -- LoadAvg の KomadoTick で毎分再描画される。幅と配色はリサイズ・テーマ変更時にも再評価する。
+        -- LoadAvg の KomadoTick で毎分再描画される。リサイズ時にも幅を再評価する。
         Clock = {
           init = function(self)
             self.clock_now = os.time()
             self.clock_time = os.date("%H:%M", self.clock_now)
+            self.clock_colon = sidebar_width(self) % 2 == 0 and even_colon or odd_colon
           end,
           fallthrough = false,
           utils.center(Line({
-            -- 時・分は各 11 セル、区切りは 5 セル。
+            -- 時・分は各 11 セル、区切りは奇数幅で 5 セル、偶数幅で 6 セル。
             condition = function(self) return sidebar_width(self) < 27 or vim.o.ambiwidth == "double" end,
             provider = function(self) return self.clock_time end,
-            hl = "DiagnosticInfo",
           })),
           face,
         }
@@ -627,6 +631,7 @@ in
         }
       end
 
+    '' + lib.optionalString hasAgentTimeline ''
       local timeline_model = require("track.agent_timeline")
       local timeline_render = dofile("${../support/track-timeline.lua}")
       local timelines, timeline_requests = {}, {}
@@ -782,17 +787,18 @@ in
         select_timeline(opts.args)
       end, { nargs = "?", bang = true, desc = "Select a Track project for this tab (bang clears it)" })
 
+    '' + ''
       local MimoriStatus = require("mimori.komado").setup()
 
       komado.setup({
-        window = { position = "left", size = { ratio = 0.2, min = 32, max = 40 }, padding = 1 },
+        window = { position = "left", sticky = true, size = { ratio = 0.2, min = 32, max = 40 }, padding = 1 },
         mappings = {
           q = function()
             komado.close()
           end,
-          t = function() select_timeline(nil, true) end,
+          ${lib.optionalString hasAgentTimeline "t = function() select_timeline(nil, true) end,"}
           r = function()
-            refresh_timeline()
+            ${lib.optionalString hasAgentTimeline "refresh_timeline()"}
             require("mimori.client").refresh()
             komado.redraw()
           end,
@@ -800,7 +806,7 @@ in
         root = {
           CurrentTab,
           Separator,
-          Timeline,
+          ${lib.optionalString hasAgentTimeline "Timeline,"}
           MimoriStatus,
           utils.vertical_align(),
           GitStatus,
@@ -822,10 +828,80 @@ in
       vim.api.nvim_create_user_command("PomodoroReset", pomodoro.reset, {})
     ''
   );
+  tests.komado-sticky-quickfix = luaCheck {
+    name = "komado-sticky-quickfix";
+    ui = true;
+    script = ''
+      local api = vim.api
+      vim.cmd("KomadoToggle")
+      local sidebar = require("komado").get_state().winid
+      api.nvim_win_set_width(sidebar, 37)
+      local left = api.nvim_get_current_win()
+      local editor_col = api.nvim_win_get_position(left)[2]
+      local editor_width = api.nvim_win_get_width(left)
+      local height = api.nvim_win_get_height(sidebar)
+      vim.cmd("rightbelow 53vnew")
+      local right = api.nvim_get_current_win()
+      local left_width = api.nvim_win_get_width(left)
+      vim.fn.setqflist({ { bufnr = api.nvim_get_current_buf(), lnum = 1, text = "fixture" } })
+
+      local function toggle()
+        api.nvim_feedkeys(vim.keycode("<Leader>tq"), "mx", false)
+      end
+      local function quickfix()
+        return vim.fn.getqflist({ winid = 0 }).winid
+      end
+      local function check_widths()
+        assert(api.nvim_win_get_width(sidebar) == 37 and api.nvim_win_get_width(right) == 53
+          and api.nvim_win_get_width(left) == left_width, "Keep the manually sized columns")
+      end
+      for _, direct in ipairs({ false, true }) do
+        if direct then vim.cmd.copen() else toggle() end
+        assert(vim.wait(1000, function()
+          return quickfix() ~= 0 and api.nvim_win_get_height(sidebar) == height
+        end), "Komado must stay full height with quickfix open")
+        local qf = quickfix()
+        assert(api.nvim_win_get_position(qf)[2] == editor_col and api.nvim_win_get_width(qf) == editor_width,
+          "Quickfix must span both editors to the right of Komado")
+        assert(api.nvim_get_current_win() == (direct and qf or right), "Keep the opener's focus behavior")
+        check_widths()
+        if direct then vim.cmd.cclose() else toggle() end
+        assert(quickfix() == 0 and api.nvim_get_current_win() == right, "Close quickfix in the original editor")
+        check_widths()
+      end
+    '';
+  };
+  tests.komado-clock = luaCheck {
+    name = "komado-clock";
+    script = ''
+      vim.cmd("KomadoToggle")
+      local sidebar = require("komado.state").get()
+      local function check(width, dot)
+        vim.api.nvim_win_set_width(sidebar.winid, width)
+        vim.api.nvim_exec_autocmds("WinResized", {})
+        local cells = vim.fn.strdisplaywidth(dot)
+        local start = (width - cells) / 2
+        assert(vim.wait(1000, function()
+          local lines = vim.api.nvim_buf_get_lines(sidebar.bufnr, 0, -1, false)
+          for i, line in ipairs(lines) do
+            if line:match("%u%u%u  %d%d/%d%d$") then
+              return vim.fn.strcharpart(lines[i - 3], start, cells) == dot
+                and vim.fn.strcharpart(lines[i - 2], start, cells) == dot
+            end
+          end
+        end), "Clock separator must be centered at width " .. width)
+      end
+      check(40, "▝▘")
+      check(39, "▀")
+      check(32, "▝▘")
+    '';
+  };
   tests.komado-pomodoro = luaCheck {
     name = "komado-pomodoro";
     script = ''
+      assert(vim.fn.exists(":KomadoTimeline") == ${if hasAgentTimeline then "2" else "0"})
       vim.cmd("KomadoToggle")
+      assert(vim.fn.exists(":KomadoTimeline") == ${if hasAgentTimeline then "2" else "0"})
       local sidebar = require("komado.state").get()
       local function check(label, marks, time, bar)
         assert(vim.wait(1000, function()
@@ -857,11 +933,11 @@ in
       check("READY", "      ", "25:00", "─")
     '';
   };
-  tests.komado-timeline-picker = luaCheck {
+  tests.${if hasAgentTimeline then "komado-timeline-picker" else null} = luaCheck {
     name = "komado-timeline-picker";
     script = builtins.readFile ../checks/komado-timeline-picker.lua;
   };
-  tests.komado-timeline-lifecycle = luaCheck {
+  tests.${if hasAgentTimeline then "komado-timeline-lifecycle" else null} = luaCheck {
     name = "komado-timeline-lifecycle";
     preInit = ''
       _G.timeline_test = { views = {}, lists = 0 }
@@ -1022,13 +1098,6 @@ in
       preview("● Task fixture", "詳細" .. string.rep("検", 55), math.min(80, vim.o.columns - 2))
       preview("Report fixture", report_time .. "  Report fixture")
 
-      local function check_clock_center()
-        local _, line = find_line("")
-        local prefix = assert(line and line:match("^(.-)"), "Missing clock separator")
-        assert(vim.fn.strdisplaywidth(prefix) == math.floor((vim.api.nvim_win_get_width(sidebar_win) - 1) / 2),
-          "Clock must stay centered in Komado")
-      end
-      check_clock_center()
       local _, before_bar = find_line("██")
       vim.api.nvim_win_set_width(sidebar_win, vim.api.nvim_win_get_width(sidebar_win) + 8)
       -- The check runs in one Lua RPC call, before the UI loop emits WinResized.
@@ -1042,7 +1111,6 @@ in
       local _, wider_bar = find_line("██")
       assert(vim.fn.strdisplaywidth(wider_bar) == vim.api.nvim_win_get_width(sidebar_win) - 1,
         "Progress bar must use the padded content width")
-      check_clock_center()
       vim.cmd("wincmd L")
       assert(vim.fn.win_screenpos(sidebar_win)[2] > 1, "Test an offset sidebar")
       preview("● Task fixture", "詳細" .. string.rep("検", 55), math.min(80, vim.o.columns - 2))
