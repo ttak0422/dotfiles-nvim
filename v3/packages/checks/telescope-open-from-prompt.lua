@@ -8,8 +8,15 @@ vim.fn.mkdir(tmp, "p")
 local file = tmp .. "/existing.md"
 vim.fn.writefile({ "fixture" }, file)
 local cli = tmp .. "/track"
-local payload = vim.json.encode({ results = { { title = "foo123", path = file, note_id = 1 } } })
-vim.fn.writefile({ "#!/bin/sh", "printf '%s\\n' " .. vim.fn.shellescape(payload) }, cli)
+local payload = vim.json.encode({ cached = true, results = { { title = "foo123", path = file, note_id = 1 } } })
+vim.fn.writefile({
+  "#!/bin/sh",
+  [[case "$1 $2" in]],
+  [[  "search --refresh-only") echo '{"refreshed":true}' ;;]],
+  [[  "search --cached") printf '%s\n' ]] .. vim.fn.shellescape(payload) .. " ;;",
+  [[  *) exit 1 ;;]],
+  "esac",
+}, cli)
 vim.fn.setfperm(cli, "rwx------")
 require("track.client").bin = function() return cli end
 package.loaded["track.vault"] = { current_name = function() return "" end }

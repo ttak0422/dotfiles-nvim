@@ -29,6 +29,7 @@ with sources;
   '';
   lazy = true;
   onCommands = [ "Track" ];
+  onFiletypes = [ "markdown" ];
   onModules = [ "track" ];
   plugin = sources.track;
   dependPlugins = [
