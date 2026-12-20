@@ -1,5 +1,4 @@
 {
-  lib,
   inputs',
   definitions,
   profile,
@@ -9,14 +8,6 @@ let
   packages = inputs'.v3-mimori.packages;
   business = builtins.elem profile [ "biz" "neovide-biz" ];
   scope = if business then "business" else "personal";
-  runtime = if business then packages.business else packages.personal or packages.default;
-  profiles = if business then [
-    { id = "bedrock"; provider = "bedrock"; label = "Claude Code · Bedrock"; }
-  ] else [
-    { id = "codex"; provider = "codex"; label = "Codex · ChatGPT"; }
-  ] ++ lib.optional (packages ? personal) {
-    id = "claude"; provider = "claude"; label = "Claude Code · Personal";
-  };
 in
 {
   plugin = packages.neovim;
@@ -40,16 +31,16 @@ in
       root = vim.fs.joinpath(vim.fs.dirname(vim.fn.stdpath("state")), "mimori-v2", "${scope}")
     end
     require("mimori").setup({
-      binary = "${runtime}/bin/mimori-goda",
+      binary = "${packages.default}/bin/mimori-goda",
       state_dir = root,
       history = (vim.g.mimori or {}).history == true,
-      profiles = ${lib.generators.toLua { } profiles},
     })
   '';
   doc = ''
     # Mimori
 
     `:Mimori` でスレッド一覧、`:MimoriNew` で新規入力を開く。
+    初回は利用可能なハーネスを選ぶ。次回からはこの環境で前回選んだものを使う。
     `:MimoriProfile` で新規スレッドのハーネスを選び直せる。
     Komado の状態行で Enter を押すと、編集領域に対応する会話を開く。
     送信・承認・中断は mimori の画面で行う。
@@ -58,7 +49,6 @@ in
     name = "mimori-client";
     script = ''
       local scope = "${scope}"
-      local provider = "${(builtins.head profiles).provider}"
     '' + builtins.readFile ../checks/mimori-client.lua;
   };
 }

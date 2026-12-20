@@ -36,16 +36,22 @@ nix build --no-link --override-input v3-mimori ../mimori-agent-client \
   .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori
 ```
 
-Use `:Mimori` to open the thread list directly or `:MimoriNew` to start a
-conversation. `:MimoriProfile` changes the choice for new threads. In Komado,
-press Enter on a status row to open the corresponding thread in the editing
-area. Close the sidebar to unsubscribe from its updates. The chat and any
-pending approvals remain available in Mimori.
+Use `:MimoriNew` to start a conversation. The first time, choose from the
+harnesses available on this machine. Mimori saves your selection locally and
+reuses it for new threads until you change it with `:MimoriProfile`. Cancelling
+the picker preserves your previous choice. Existing threads keep their
+original harness.
 
-The default, Nagi and personal Neovide profiles share
-`$XDG_STATE_HOME/mimori-v2/personal`. They use Codex and, when packaged, personal
-Claude Code. The `biz` and `neovide-biz` profiles use only Bedrock and store
-state in `$XDG_STATE_HOME/mimori-v2/business`. The state base defaults to
+Use `:Mimori` to open the thread list. In Komado, press Enter on a status
+row to open the corresponding thread in the editing area. Close the sidebar
+to unsubscribe from its updates. The chat and any pending approvals remain
+available in Mimori.
+
+All profiles use the same runtime and discover harnesses at first use.
+The default, Nagi and personal Neovide profiles share their selection and
+sessions in `$XDG_STATE_HOME/mimori-v2/personal`. The `biz` and `neovide-biz`
+profiles share a separate selection and sessions in
+`$XDG_STATE_HOME/mimori-v2/business`. The state base defaults to
 `~/.local/state`. An explicit `MIMORI_STATE_DIR` replaces the entire scope
 directory. Keep separate paths for unrelated accounts and environments.
 
