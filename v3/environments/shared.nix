@@ -7,7 +7,7 @@
 }:
 let
   luaCheck = import ../packages/plugin-check.nix;
-  packages = import ../packages { inherit pkgs inputs' environment; };
+  packages = import ../packages { inherit pkgs inputs' environment profile; };
 in
 with packages;
 {

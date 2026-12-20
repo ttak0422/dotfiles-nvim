@@ -9,7 +9,8 @@
 }:
 with sources;
 let
-  mimori = inputs'.v3-mimori.packages.default;
+  managed = definitions ? mimori;
+  legacy = inputs'.v3-mimori.packages.default;
   # Track v1 retired project timelines. Its note timeline has a different API.
   hasAgentTimeline = builtins.pathExists "${sources.track.src}/lua/track/agent_timeline.lua";
 in
@@ -18,19 +19,14 @@ in
   lazy = true;
   onCommands = [
     "KomadoToggle"
-    "MimoriAll"
-    "MimoriRefresh"
-    "MimoriStatus"
     "PomodoroStart"
     "PomodoroStop"
     "PomodoroPause"
     "PomodoroSkip"
     "PomodoroReset"
-  ] ++ lib.optional hasAgentTimeline "KomadoTimeline";
-  onModules = [
-    "komado"
-    "mimori"
-  ];
+  ] ++ lib.optional hasAgentTimeline "KomadoTimeline"
+    ++ lib.optionals (!managed) [ "MimoriAll" "MimoriRefresh" "MimoriStatus" ];
+  onModules = [ "komado" ] ++ lib.optional (!managed) "mimori";
   doc = ''
     # komado.nvim
 
@@ -54,20 +50,22 @@ in
     ## 出典
     - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/b3412b4c1ec4053b026fea0b057c60e2ca3621b7/README.md)
   '';
-  dependPlugins = lib.optional hasAgentTimeline definitions.track ++ [ definitions.worktab-nvim ];
-  extraPackages = [ mimori ];
+  dependPlugins = [ definitions.worktab-nvim ]
+    ++ lib.optional hasAgentTimeline definitions.track
+    ++ lib.optional managed definitions.mimori;
+  extraPackages = lib.optional (!managed) legacy;
   preConfig = luaConfig (lib.optionalString hasAgentTimeline ''
     package.preload["dotfiles.komado_timeline_picker"] = function()
       return dofile("${../support/telescope/komado-timeline.lua}")(
         dofile("${../support/telescope/open-from-prompt.lua}")
       )
     end
-  '' + ''
+  '' + lib.optionalString (!managed) ''
     package.preload["mimori.client"] = function() return dofile("${../support/mimori/client.lua}") end
     package.preload["mimori.labels"] = function() return dofile("${../support/mimori/labels.lua}") end
     package.preload["mimori.komado"] = function() return dofile("${../support/mimori/komado.lua}") end
     require("mimori.client").setup(vim.tbl_extend("force", {
-      binary = "${mimori}/bin/mimori",
+      binary = "${legacy}/bin/mimori",
     }, vim.g.mimori or {}))
   '');
   config = luaConfig (
@@ -788,7 +786,9 @@ in
       end, { nargs = "?", bang = true, desc = "Select a Track project for this tab (bang clears it)" })
 
     '' + ''
-      local MimoriStatus = require("mimori.komado").setup()
+      local MimoriStatus = ${if managed
+        then ''dofile("${../support/mimori/status.lua}")''
+        else ''require("mimori.komado").setup()''}
 
       komado.setup({
         window = { position = "left", sticky = true, size = { ratio = 0.2, min = 32, max = 40 }, padding = 1 },
@@ -799,7 +799,7 @@ in
           ${lib.optionalString hasAgentTimeline "t = function() select_timeline(nil, true) end,"}
           r = function()
             ${lib.optionalString hasAgentTimeline "refresh_timeline()"}
-            require("mimori.client").refresh()
+            ${if managed then ''vim.cmd("MimoriRefresh")'' else ''require("mimori.client").refresh()''}
             komado.redraw()
           end,
         },
@@ -828,6 +828,11 @@ in
       vim.api.nvim_create_user_command("PomodoroReset", pomodoro.reset, {})
     ''
   );
+  tests.${if managed then "komado-mimori" else null} = luaCheck {
+    name = "komado-mimori";
+    ui = true;
+    script = builtins.readFile ../checks/komado-mimori.lua;
+  };
   tests.komado-sticky-quickfix = luaCheck {
     name = "komado-sticky-quickfix";
     ui = true;

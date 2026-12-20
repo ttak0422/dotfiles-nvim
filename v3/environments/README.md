@@ -21,3 +21,34 @@ Neovide settings live in `neovide-settings.nix`; shared core has no GUI settings
 The existing `v3/graph` output still describes the default profile.
 Inline environment checks are part of each profile's Divine checks; Neovide
 check output names have a `neovide-` prefix to avoid collisions.
+
+## Mimori sessions
+
+The existing `v3-mimori` pin provides read-only observations. To try the managed
+client, point that input at a checkout of Mimori v2 with the `neovim` package.
+These commands leave the lock file unchanged. Replace `../mimori-agent-client`
+with the path to that checkout.
+
+```sh
+nix run .#v3/default --override-input v3-mimori ../mimori-agent-client -- +Mimori
+nix run .#v3/nagi --override-input v3-mimori ../mimori-agent-client
+nix build --no-link --override-input v3-mimori ../mimori-agent-client \
+  .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori
+```
+
+Use `:Mimori` to open the thread list directly or `:MimoriNew` to start a
+conversation. `:MimoriProfile` changes the choice for new threads. In Komado,
+press Enter on a status row to open the corresponding thread in the editing
+area. Close the sidebar to unsubscribe from its updates. The chat and any
+pending approvals remain available in Mimori.
+
+The default, Nagi and personal Neovide profiles share
+`$XDG_STATE_HOME/mimori-v2/personal`. They use Codex and, when packaged, personal
+Claude Code. The `biz` and `neovide-biz` profiles use only Bedrock and store
+state in `$XDG_STATE_HOME/mimori-v2/business`. The state base defaults to
+`~/.local/state`. An explicit `MIMORI_STATE_DIR` replaces the entire scope
+directory. Keep separate paths for unrelated accounts and environments.
+
+Mimori stores session metadata by default. To save conversation text for
+turns sent from this editor, set `vim.g.mimori = { history = true }` before
+the plugin loads. Saved text can be read by clients sharing the state directory.
