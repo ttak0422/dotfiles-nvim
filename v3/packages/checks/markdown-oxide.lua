@@ -43,6 +43,7 @@ vim.fn.writefile({
   "[target](notes/Target%20Note.md)",
   "",
   "[[Target",
+  "[[Unknown Note]]",
 }, note)
 vim.cmd.edit(vim.fn.fnameescape(note))
 local buf = vim.api.nvim_get_current_buf()
@@ -159,6 +160,40 @@ assert(
   end),
   "cmp-nvim-lsp did not complete a heading after a note name containing a space"
 )
+
+-- Track resolves wiki links and action links itself. Keep ordinary broken
+-- Markdown links visible, including ones on the same line as a Track link.
+local vault = root .. "/Track Vault"
+vim.fn.mkdir(vault .. "/.track/notes", "p")
+vim.fn.mkdir(vault .. "/page", "p")
+local page = vault .. "/page/123.md"
+vim.fn.writefile({
+  "📝 [[タイトル]] [[タイトル]]",
+  "[[id:456|別のノート]] [missing](missing.md)",
+  "[日記](<journal?offset=0>) [会議](<note?title=Meeting>)",
+  "[[#Missing heading]]",
+}, page)
+vim.cmd("hide edit " .. vim.fn.fnameescape(page))
+local page_buf = vim.api.nvim_get_current_buf()
+local namespace = vim.lsp.diagnostic.get_namespace(client.id)
+local function oxide_diagnostics(buffer, line)
+  return vim.diagnostic.get(buffer, { namespace = namespace, lnum = line })
+end
+assert(vim.wait(10000, function()
+  return #oxide_diagnostics(page_buf) > 0 and #oxide_diagnostics(buf, 8) == 1
+end, 50), "expected broken links in both Markdown buffers")
+local diagnostics = oxide_diagnostics(page_buf)
+local missing = oxide_diagnostics(page_buf, 1)[1]
+assert(
+  #diagnostics == 2 and #oxide_diagnostics(page_buf, 3) == 1
+    and missing and missing.col == #"[[id:456|別のノート]] ",
+  vim.inspect(diagnostics)
+)
+assert(vim.wait(10000, function()
+  return vim.iter(vim.diagnostic.get(page_buf)):any(function(diagnostic)
+    return diagnostic.source == "track" and diagnostic.code == "unresolved-link"
+  end)
+end, 50), "Track must still report genuinely unresolved links")
 
 client:stop(true)
 assert(vim.v.errmsg == "", vim.v.errmsg)

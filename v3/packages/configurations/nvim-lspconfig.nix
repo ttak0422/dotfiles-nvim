@@ -26,6 +26,8 @@ with sources;
     ノート・見出し・ブロックへのリンク補完、`gd` による移動、`gr` による参照元検索を提供する。
     ファイル監視の動的登録を有効にし、外部で追加したノートも索引に反映する。
     補完はノート名で検索する（例: `[[Target Note#He`）。v0.25.12 ではハイフンを含むブロック ID は解決できないため、`^blockid` のような ID を使う。
+    Track のノートでは `[[ノート名]]` や `[[id:123|表示名]]`、アクションリンクに対する markdown-oxide の `Unresolved Reference` を非表示にする。
+    通常の Markdown リンク、同じファイル内の `[[#見出し]]`、track-lsp の診断はそのまま表示する。
 
     ## 要件
     Neovim 0.11.3 以上。各言語サーバーを別途導入し、必要なルートマーカーや実行パスを設定する。
@@ -86,8 +88,42 @@ with sources;
             })
           end,
         })
+        local function is_track_reference(buf, diagnostic)
+          if not vim.startswith(diagnostic.message, "Unresolved Reference") then
+            return false
+          end
+          local start, finish = diagnostic.range.start, diagnostic.range["end"]
+          local line = vim.api.nvim_buf_get_lines(buf, start.line, start.line + 1, false)[1]
+          if not line or start.line ~= finish.line then return false end
+          -- Oxide 0.25.12 counts Unicode characters, even for non-BMP text.
+          local ref = vim.fn.strcharpart(line, start.character, finish.character - start.character)
+          if vim.startswith(ref, "[[") then
+            -- Track needs a note key. Oxide still owns local [[#anchors]].
+            return not ref:match("^%[%[%s*#")
+          end
+          local action = require("track.action")
+          local link = action.markdown_link_at_cursor(ref, 1)
+          return link and action.parse_action(link.action_target) ~= nil
+        end
+
+        local function publish_oxide_diagnostics(err, result, ctx, config)
+          -- Use the notification's buffer and Track's own vault/alias detection.
+          if not err and result and result.diagnostics and #result.diagnostics > 0 and package.loaded.track then
+            local buf = vim.fn.bufnr(vim.uri_to_fname(result.uri))
+            if buf > 0 and vim.api.nvim_buf_is_loaded(buf) and require("track.util").vault_of(buf) then
+              result = vim.tbl_extend("force", {}, result, {
+                diagnostics = vim.tbl_filter(function(diagnostic)
+                  return not is_track_reference(buf, diagnostic)
+                end, result.diagnostics),
+              })
+            end
+          end
+          return vim.lsp.handlers["textDocument/publishDiagnostics"](err, result, ctx, config)
+        end
+
         -- Merge with nvim-lspconfig's command, filetypes and root markers.
         vim.lsp.config("markdown_oxide", {
+          handlers = { ["textDocument/publishDiagnostics"] = publish_oxide_diagnostics },
           capabilities = vim.tbl_deep_extend("force",
             require("cmp_nvim_lsp").default_capabilities(), {
               workspace = {
