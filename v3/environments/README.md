@@ -36,11 +36,13 @@ nix build --no-link --override-input v3-mimori ../mimori-agent-client \
   .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori
 ```
 
-Use `:MimoriNew` to start a conversation. The first time, choose from the
-harnesses available on this machine. Mimori saves your selection locally and
-reuses it for new threads until you change it with `:MimoriProfile`. Cancelling
-the picker preserves your previous choice. Existing threads keep their
-original harness.
+Use `:MimoriNew` to start a conversation. On first use the picker offers
+Codex and Claude Code when their respective CLIs are available locally.
+Mimori saves your choice locally and reuses it for new threads until you
+change it with `:MimoriProfile`. Cancelling preserves your previous choice.
+Configure authentication, provider and model in the selected CLI. For
+Bedrock, configure Claude Code and select it in Mimori. Existing threads
+keep their original adapter, including older Claude and Bedrock threads.
 
 Use `:Mimori` to open the thread list. In Komado, press Enter on a status
 row to open the corresponding thread in the editing area. Close the sidebar

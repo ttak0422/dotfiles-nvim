@@ -11,13 +11,21 @@ for _, name in ipairs({ "codex", "claude" }) do
   vim.fn.setfperm(executable, "rwx------")
 end
 vim.env.PATH = bin .. ":" .. vim.env.PATH
-vim.env.MIMORI_BEDROCK_MODEL = nil
+-- A configured backend must not become an extra harness in the picker.
+vim.env.AWS_REGION = "us-east-1"
+vim.env.MIMORI_BEDROCK_MODEL = "fixture"
 local root = vim.fs.joinpath(vim.env.XDG_STATE_HOME, "mimori-v2", scope)
 local dir = vim.fs.joinpath(root, "codex")
 vim.fn.mkdir(dir, "p", 448)
 local row = { ID = "fixture", Title = "Inbox fixture", Status = "completed",
   Cwd = vim.env.HOME, Updated = os.time() * 1000, Native = "fixture-native", Transcript = "PRIVATE_SHOW_IN_CHAT" }
 vim.fn.writefile({ vim.json.encode({ row }) }, dir .. "/threads.json")
+for _, legacy in ipairs({ "claude", "bedrock" }) do
+  local previous = vim.fs.joinpath(root, legacy)
+  vim.fn.mkdir(previous, "p", 448)
+  local saved = vim.tbl_extend("force", row, { Title = "Previous " .. legacy })
+  vim.fn.writefile({ vim.json.encode({ saved }) }, previous .. "/threads.json")
+end
 local function contents(buf)
   return table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
 end
@@ -29,8 +37,10 @@ end
 vim.cmd("Mimori")
 assert(not package.loaded.komado, "Standalone Mimori must not load Komado")
 check(function()
-  return vim.bo.filetype == "mimori-list" and contents(0):find(row.Title, 1, true)
-end, "Missing standalone thread list")
+  local text = contents(0)
+  return vim.bo.filetype == "mimori-list" and text:find(row.Title, 1, true)
+    and text:find("Previous claude", 1, true) and text:find("Previous bedrock", 1, true)
+end, "Missing standalone or legacy threads")
 assert(not contents(0):find(row.Transcript, 1, true))
 
 vim.cmd("KomadoToggle")
@@ -59,7 +69,9 @@ vim.ui.select = function(items, _, choose)
   prompts = prompts + 1
   local options = {}
   for _, item in ipairs(items) do options[item.id] = item end
-  assert(#items == 2 and options.codex and options.claude, "discover both local CLIs in every environment")
+  assert(#items == 2 and options.codex and options["claude-code"], "offer only the local harnesses")
+  assert(options.codex.label == "Codex" and options["claude-code"].label == "Claude Code")
+  assert(not options.claude and not options.bedrock, "legacy targets are for existing sessions only")
   choose(options[pick])
 end
 local function draft(label)
@@ -73,20 +85,20 @@ assert(vim.fn.filereadable(preference) == 0, "reading an existing thread must no
 vim.cmd("MimoriNew unsent")
 draft("Choose harness")
 assert(prompts == 1 and vim.fn.filereadable(preference) == 0)
-pick = "claude"
+pick = "claude-code"
 vim.cmd("MimoriProfile")
-draft("Claude")
+draft("Claude Code")
 assert(prompts == 2 and contents(0) == "unsent")
 vim.cmd("bwipeout!")
 pick = nil
 vim.cmd("MimoriNew")
-draft("Claude")
+draft("Claude Code")
 assert(prompts == 2, "reuse the saved harness")
 vim.cmd("MimoriProfile")
 check(function() return prompts == 3 end, "Missing explicit picker")
 vim.cmd("bwipeout!")
 vim.cmd("MimoriNew")
-draft("Claude")
+draft("Claude Code")
 assert(prompts == 3, "cancelling must preserve the saved choice")
 pick = "codex"
 vim.cmd("MimoriProfile")
