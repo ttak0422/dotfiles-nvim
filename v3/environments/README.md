@@ -24,15 +24,13 @@ check output names have a `neovide-` prefix to avoid collisions.
 
 ## Mimori sessions
 
-The existing `v3-mimori` pin provides read-only observations. To try the managed
-client, point that input at a checkout of Mimori v2 with the `neovim` package.
-These commands leave the lock file unchanged. Replace `../mimori-agent-client`
-with the path to that checkout.
+All five profiles include Mimori v2 and its Goda runtime. Start from the
+repository root with the pinned dependencies.
 
 ```sh
-nix run .#v3/default --override-input v3-mimori ../mimori-agent-client -- +Mimori
-nix run .#v3/nagi --override-input v3-mimori ../mimori-agent-client
-nix build --no-link --override-input v3-mimori ../mimori-agent-client \
+nix run .#v3/default -- +Mimori
+nix run .#v3/nagi
+nix build --no-link \
   .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori
 ```
 
@@ -49,7 +47,8 @@ row to open the corresponding thread in the editing area. Close the sidebar
 to unsubscribe from its updates. The chat and any pending approvals remain
 available in Mimori.
 
-All profiles use the same runtime and discover harnesses at first use.
+Mimori v2 uses its own state directory. The v1 collector's SQLite history
+stays in place and is not imported.
 The default, Nagi and personal Neovide profiles share their selection and
 sessions in `$XDG_STATE_HOME/mimori-v2/personal`. The `biz` and `neovide-biz`
 profiles share a separate selection and sessions in
