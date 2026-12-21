@@ -17,6 +17,11 @@ GUI profiles exclude image.nvim and bg.nvim, including the optional image
 dependency of Obsidian. Their terminal backends require a TTY at startup.
 Image clipboard operations (img-clip.nvim) remain available.
 
+In Nagi, press `Ctrl+=` or `Ctrl++` on a rendered Mermaid diagram, image or
+formula to open it. Use `+` and `-` to zoom, `0` to fit and `Esc` to close.
+You can also double-click the preview. Elsewhere, `Ctrl+=` and `Ctrl++`
+increase the window's font size and `Ctrl+-` decreases it.
+
 Neovide settings live in `neovide-settings.nix`; shared core has no GUI settings.
 The existing `v3/graph` output still describes the default profile.
 Inline environment checks are part of each profile's Divine checks; Neovide

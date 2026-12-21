@@ -104,9 +104,26 @@ with packages;
               for _, mode in ipairs({ "n", "x", "s", "i", "c", "t" }) do
                 assert(vim.fn.maparg("<D-v>", mode) ~= "", mode)
               end
-              for _, key in ipairs({ "<C-=>", "<C-+>", "<C-->" }) do
-                assert(vim.fn.maparg(key, "n") ~= "", key)
+              local size, previews = 10, 0
+              _G.nagi = {
+                markdown = { zoom = function() previews = previews + 1; return true end },
+                get_font_size = function() return size end,
+                set_font_size = function(_, value) size = value end,
+              }
+              local function press(key)
+                vim.fn.maparg(key, "n", false, true).callback()
               end
+              press("<C-=>")
+              press("<C-+>")
+              assert(previews == 2 and size == 10)
+              nagi.markdown.zoom = function() return false end
+              press("<C-=>")
+              assert(size == 11)
+              press("<C-->")
+              assert(size == 10)
+              nagi.markdown = nil
+              press("<C-+>")
+              assert(size == 11)
             end
             if vim.g.neovide then
               assert(vim.g.neovide_padding_top == 10)
