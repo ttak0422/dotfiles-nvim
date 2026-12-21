@@ -19,14 +19,21 @@ shared // {
       local function zoom(factor)
         return function()
           local md = nagi.markdown
-          if md and md.zoom and md.zoom() then return end
+          if md and md.get_media_size and md.set_media_size then
+            local width = md.get_media_size(0)
+            if width then
+              md.set_media_size(0, width * factor)
+              return
+            end
+          end
           local size = nagi.get_font_size(0) * factor
           nagi.set_font_size(0, math.max(1, math.min(128, size)))
         end
       end
-      vim.keymap.set("n", "<C-=>", zoom(1.1))
-      vim.keymap.set("n", "<C-+>", zoom(1.1))
-      vim.keymap.set("n", "<C-->", zoom(1 / 1.1))
+      local factor = 1.1
+      vim.keymap.set("n", "<C-=>", zoom(factor))
+      vim.keymap.set("n", "<C-+>", zoom(factor))
+      vim.keymap.set("n", "<C-->", zoom(1 / factor))
     end
   '';
 }

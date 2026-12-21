@@ -17,11 +17,15 @@ GUI profiles exclude image.nvim and bg.nvim, including the optional image
 dependency of Obsidian. Their terminal backends require a TTY at startup.
 Image clipboard operations (img-clip.nvim) remain available.
 
-In Nagi, place the cursor on a rendered Mermaid diagram, image or formula
-and press `Ctrl+=`, `Ctrl++` or `Ctrl+-` to open the preview. You can also
-double-click it. Use `+` and `-` to zoom, `0` to fit and `Esc` to close.
-Elsewhere, `Ctrl+=` and `Ctrl++` increase the window's font size and
-`Ctrl+-` decreases it.
+In Nagi's normal mode, place the cursor on a rendered Mermaid diagram,
+image or formula to resize it in place. `Ctrl+=` and `Ctrl++` multiply its
+width by 1.1. `Ctrl+-` divides it by 1.1. Elsewhere, or on older Nagi
+builds without inline resizing, the same keys adjust the current window's
+font size by the same factor.
+
+Use `:NagiMarkdownZoom reset` to restore the automatic width. Double-click
+a preview or run `:NagiMarkdownOverlay` to open it in an overlay.
+Use `+` and `-` to zoom, `0` to fit and `Esc` to close.
 
 Neovide settings live in `neovide-settings.nix`; shared core has no GUI settings.
 The existing `v3/graph` output still describes the default profile.

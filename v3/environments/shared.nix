@@ -104,12 +104,17 @@ with packages;
               for _, mode in ipairs({ "n", "x", "s", "i", "c", "t" }) do
                 assert(vim.fn.maparg("<D-v>", mode) ~= "", mode)
               end
-              local size, previews = 10, 0
+              local size, width = 10, 200
               _G.nagi = {
                 markdown = {
-                  zoom = function()
-                    previews = previews + 1
-                    return true
+                  zoom = function() error("resize keys must not open the overlay") end,
+                  get_media_size = function(win)
+                    assert(win == 0)
+                    return width
+                  end,
+                  set_media_size = function(win, value)
+                    assert(win == 0 and width)
+                    width = value
                   end,
                 },
                 get_font_size = function() return size end,
@@ -118,12 +123,21 @@ with packages;
               local function press(key)
                 vim.fn.maparg(key, "n", false, true).callback()
               end
-              press("<C-=>")
+              for _, key in ipairs({ "<C-=>", "<C-+>" }) do
+                width = 200
+                press(key)
+                assert(math.abs(width - 220) < 1e-6 and size == 10)
+                press("<C-->")
+                assert(math.abs(width - 200) < 1e-6 and size == 10)
+                width = nil
+                press(key)
+                assert(size == 11)
+                press("<C-->")
+                assert(size == 10)
+              end
+              -- Older builds expose only the overlay or no Markdown API at all.
+              nagi.markdown.get_media_size, nagi.markdown.set_media_size = nil, nil
               press("<C-+>")
-              press("<C-->")
-              assert(previews == 3 and size == 10)
-              nagi.markdown.zoom = function() return false end
-              press("<C-=>")
               assert(size == 11)
               press("<C-->")
               assert(size == 10)
