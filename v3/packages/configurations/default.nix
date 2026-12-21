@@ -3,6 +3,7 @@
   sources,
   inputs',
   environment ? "default",
+  profile ? environment,
 }:
 let
   lib = pkgs.lib;
@@ -30,6 +31,7 @@ let
           luaCheck
           inputs'
           environment
+          profile
           ;
       };
     in
@@ -100,6 +102,7 @@ let
     mdpaste-nvim = load ./mdpaste-nvim.nix;
     meian = load ./meian.nix;
     menu = load ./menu.nix;
+    mimori = load ./mimori.nix;
     minty = load ./minty.nix;
     mkdir-nvim = load ./mkdir-nvim.nix;
     morimo2 = load ./morimo2.nix;

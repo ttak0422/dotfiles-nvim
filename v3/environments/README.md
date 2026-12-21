@@ -21,3 +21,41 @@ Neovide settings live in `neovide-settings.nix`; shared core has no GUI settings
 The existing `v3/graph` output still describes the default profile.
 Inline environment checks are part of each profile's Divine checks; Neovide
 check output names have a `neovide-` prefix to avoid collisions.
+
+## Mimori sessions
+
+All five profiles include Mimori v2 and its Goda runtime. Start from the
+repository root with the pinned dependencies.
+
+```sh
+nix run .#v3/default -- +Mimori
+nix run .#v3/nagi
+nix build --no-link \
+  .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori
+```
+
+Use `:MimoriNew` to start a conversation. On first use the picker offers
+Codex and Claude Code when their respective CLIs are available locally.
+Mimori saves your choice locally and reuses it for new threads until you
+change it with `:MimoriProfile`. Cancelling preserves your previous choice.
+Configure authentication, provider and model in the selected CLI. For
+Bedrock, configure Claude Code and select it in Mimori. Existing threads
+keep their original adapter, including older Claude and Bedrock threads.
+
+Use `:Mimori` to open the thread list. In Komado, press Enter on a status
+row to open the corresponding thread in the editing area. Close the sidebar
+to unsubscribe from its updates. The chat and any pending approvals remain
+available in Mimori.
+
+Mimori v2 uses its own state directory. The v1 collector's SQLite history
+stays in place and is not imported.
+The default, Nagi and personal Neovide profiles share their selection and
+sessions in `$XDG_STATE_HOME/mimori-v2/personal`. The `biz` and `neovide-biz`
+profiles share a separate selection and sessions in
+`$XDG_STATE_HOME/mimori-v2/business`. The state base defaults to
+`~/.local/state`. An explicit `MIMORI_STATE_DIR` replaces the entire scope
+directory. Keep separate paths for unrelated accounts and environments.
+
+Mimori stores session metadata by default. To save conversation text for
+turns sent from this editor, set `vim.g.mimori = { history = true }` before
+the plugin loads. Saved text can be read by clients sharing the state directory.
