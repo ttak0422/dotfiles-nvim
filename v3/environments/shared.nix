@@ -106,7 +106,12 @@ with packages;
               end
               local size, previews = 10, 0
               _G.nagi = {
-                markdown = { zoom = function() previews = previews + 1; return true end },
+                markdown = {
+                  zoom = function()
+                    previews = previews + 1
+                    return true
+                  end,
+                },
                 get_font_size = function() return size end,
                 set_font_size = function(_, value) size = value end,
               }
@@ -115,7 +120,8 @@ with packages;
               end
               press("<C-=>")
               press("<C-+>")
-              assert(previews == 2 and size == 10)
+              press("<C-->")
+              assert(previews == 3 and size == 10)
               nagi.markdown.zoom = function() return false end
               press("<C-=>")
               assert(size == 11)
