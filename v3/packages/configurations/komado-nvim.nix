@@ -130,10 +130,6 @@ in
         local weekdays = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" }
         face[5] = utils.center(
           { provider = function(self)
-            local hour = tonumber(self.clock_time:sub(1, 2))
-            return hour >= 6 and hour < 18 and "  " or "  "
-          end },
-          { provider = function(self)
             local date = os.date("*t", self.clock_now)
             return string.format("%s  %02d/%02d", weekdays[date.wday], date.month, date.day)
           end }
@@ -416,12 +412,6 @@ in
           callback = emit_tick,
         })
 
-        local function format_remaining()
-          local ms = state.phase == "idle" and config.work_ms or state.remaining_ms
-          local seconds = math.max(0, math.floor(ms / 1000))
-          return string.format("%02d:%02d", math.floor(seconds / 60), seconds % 60)
-        end
-
         local function duration_for(phase)
           if phase == "work" then
             return config.work_ms
@@ -583,18 +573,17 @@ in
             local width = sidebar_width(self)
             local icon = paused and "" or phase.icon
             self.title = icon .. "  " .. phase.label
-            self.remaining = format_remaining()
-            self.marks = session_marks() .. "   "
+            self.marks = session_marks()
 
-            -- 通常の最小幅では休憩名を短縮し、さらに狭いときも残り時間を優先する。
-            local available = width - vim.fn.strdisplaywidth("  " .. self.marks .. self.remaining)
+            -- 休憩名を短縮しても収まらないときは、マーカーより状態を優先する。
+            local available = width - vim.fn.strdisplaywidth("  " .. self.marks)
             if phase.compact and vim.fn.strdisplaywidth(self.title) > available then
               self.title = icon .. "  " .. phase.compact
             end
             if vim.fn.strdisplaywidth(self.title) > available then
               self.marks = ""
             end
-            if vim.fn.strdisplaywidth(self.title .. " " .. self.remaining) > width then
+            if vim.fn.strdisplaywidth(self.title) > width then
               self.title = width >= 8 and icon or ""
             end
 
@@ -609,7 +598,6 @@ in
             { provider = function(self) return self.title end, hl = accent },
             utils.horizontal_align(),
             { provider = function(self) return self.marks end, hl = accent },
-            { provider = function(self) return self.remaining end, hl = "Title" },
           }),
           Line({
             { provider = function(self) return string.rep("━", self.filled) end, hl = accent },
@@ -877,6 +865,7 @@ in
           local lines = vim.api.nvim_buf_get_lines(sidebar.bufnr, 0, -1, false)
           for i, line in ipairs(lines) do
             if line:match("%u%u%u  %d%d/%d%d$") then
+              assert(vim.trim(line):match("^%u%u%u  %d%d/%d%d$"), "Unexpected icon on the clock date line")
               return vim.fn.strcharpart(lines[i - 3], start, cells) == dot
                 and vim.fn.strcharpart(lines[i - 2], start, cells) == dot
             end
@@ -895,34 +884,38 @@ in
       vim.cmd("KomadoToggle")
       assert(vim.fn.exists(":KomadoTimeline") == ${if hasAgentTimeline then "2" else "0"})
       local sidebar = require("komado.state").get()
-      local function check(label, marks, time, bar)
+      local function check(label, marks, bar)
         assert(vim.wait(1000, function()
           local lines = vim.api.nvim_buf_get_lines(sidebar.bufnr, 0, -1, false)
           for i, line in ipairs(lines) do
-            if line:find(label, 1, true) and line:find(marks, 1, true) and line:match(time .. "$") then
+            if line:find(label, 1, true) then
+              assert(not line:match("%d+:%d%d"), "Unexpected numeric Pomodoro countdown: " .. line)
+              if vim.trim(line):sub(-#marks) ~= marks then return false end
               local width = vim.api.nvim_win_get_width(sidebar.winid) - 2
               return vim.fn.strdisplaywidth(line) == width + 1 and vim.trim(lines[i + 1]) == bar:rep(width)
             end
           end
         end), "Unexpected Pomodoro display for " .. label)
       end
-      check("READY", "      ", "25:00", "─")
+      check("READY", "      ", "─")
       vim.api.nvim_win_set_width(sidebar.winid, 32)
       vim.api.nvim_exec_autocmds("WinResized", {})
-      check("READY", "      ", "25:00", "─")
+      check("READY", "      ", "─")
+      vim.api.nvim_win_set_width(sidebar.winid, 40)
+      vim.api.nvim_exec_autocmds("WinResized", {})
       vim.cmd("PomodoroStart")
-      check("FOCUS", "      ", "%d%d:%d%d", "━")
+      check("FOCUS", "      ", "━")
       vim.cmd("PomodoroPause")
-      check("", "      ", "%d%d:%d%d", "━")
+      check("", "      ", "━")
       vim.cmd("PomodoroStart")
       vim.cmd("PomodoroSkip")
-      check("BREAK", "      ", "%d%d:%d%d", "━")
+      check("SHORT BREAK", "      ", "━")
       for _ = 1, 6 do vim.cmd("PomodoroSkip") end
-      check("REST", "      ", "%d%d:%d%d", "━")
+      check("LONG BREAK", "      ", "━")
       vim.cmd("PomodoroSkip")
-      check("FOCUS", "      ", "%d%d:%d%d", "━")
+      check("FOCUS", "      ", "━")
       vim.cmd("PomodoroReset")
-      check("READY", "      ", "25:00", "─")
+      check("READY", "      ", "─")
     '';
   };
   tests.${if hasAgentTimeline then "komado-timeline-picker" else null} = luaCheck {
