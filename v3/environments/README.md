@@ -27,6 +27,12 @@ Use `:NagiMarkdownZoom reset` to restore the automatic width. Double-click
 a preview or run `:NagiMarkdownOverlay` to open it in an overlay.
 Use `+` and `-` to zoom, `0` to fit and `Esc` to close.
 
+To match Mermaid labels to the window font and scroll through tall previews,
+set `optimize_size = true` and `optimize_scroll = true` in the `[markdown]`
+section of Nagi's config. Both options default to `false`. With scrolling
+enabled, `j` and `k` move by one wheel step when preview rows hide the next
+line. Otherwise they keep the profile's usual `gj` and `gk` motions.
+
 Neovide settings live in `neovide-settings.nix`; shared core has no GUI settings.
 The existing `v3/graph` output still describes the default profile.
 Inline environment checks are part of each profile's Divine checks; Neovide

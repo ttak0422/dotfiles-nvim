@@ -3,6 +3,19 @@ let
   shared = import ./shared.nix {
     inherit pkgs inputs';
     environment = "nagi";
+    afterCoreConfig = ''
+      if vim.g.nagi then
+        for key, direction in pairs({ j = "down", k = "up" }) do
+          local motion = "g" .. key
+          if vim.fn.maparg(key, "n") == motion then
+            vim.keymap.set("n", key, function()
+              local md = nagi and nagi.markdown
+              return md and md.scroll_key and md.scroll_key(direction) or motion
+            end, { expr = true, silent = true })
+          end
+        end
+      end
+    '';
   };
 in
 shared // {

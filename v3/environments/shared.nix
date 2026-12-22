@@ -4,6 +4,7 @@
   environment,
   profile ? environment,
   slackbufAuthMode ? "session",
+  afterCoreConfig ? "",
 }:
 let
   luaCheck = import ../packages/plugin-check.nix;
@@ -121,8 +122,16 @@ with packages;
                 set_font_size = function(_, value) size = value end,
               }
               local function press(key)
-                vim.fn.maparg(key, "n", false, true).callback()
+                return vim.fn.maparg(key, "n", false, true).callback()
               end
+              assert(press("j") == "gj" and press("k") == "gk")
+              nagi.markdown.scroll_key = function(direction)
+                if direction == "down" then return "3<C-e>" end
+                if direction == "up" then return "3<C-y>" end
+              end
+              assert(press("j") == "3<C-e>" and press("k") == "3<C-y>")
+              nagi.markdown.scroll_key = function() return nil end
+              assert(press("j") == "gj" and press("k") == "gk")
               for _, key in ipairs({ "<C-=>", "<C-+>" }) do
                 width = 200
                 press(key)
@@ -142,8 +151,11 @@ with packages;
               press("<C-->")
               assert(size == 10)
               nagi.markdown = nil
+              assert(press("j") == "gj" and press("k") == "gk")
               press("<C-+>")
               assert(size == 11)
+            else
+              assert(vim.fn.maparg("j", "n") == "gj" and vim.fn.maparg("k", "n") == "gk")
             end
             if vim.g.neovide then
               assert(vim.g.neovide_padding_top == 10)
@@ -159,10 +171,10 @@ with packages;
           nvim-config-local
         ];
         preConfig = configurations.editorPreConfig;
-        config = pkgs.lib.concatStringsSep "\n" [
+        config = pkgs.lib.concatStringsSep "\n" ([
           configurations.editorConfig
           core.definition.config
-        ];
+        ] ++ pkgs.lib.optional (afterCoreConfig != "") afterCoreConfig);
       }
     )
   ];
