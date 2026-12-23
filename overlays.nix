@@ -28,10 +28,10 @@ with inputs;
 
       kotlin-lsp = mkDerivation rec {
         pname = "kotlin-lsp";
-        version = "271.3588.0";
+        version = "271.4960.0";
         src = final.fetchurl {
           url = "https://download.jetbrains.com/language-server/kotlin-server/${version}/kotlin-server-${version}-aarch64.sit";
-          hash = "sha256-23LwK0pwk2Ez1m/751QLvtHaN0CrSCLcZoTt0E5RspY=";
+          hash = "sha256-B104P7VAHefFfnFZnqFBuD4kLxz3MoBna/dCztUWnH4=";
         };
         nativeBuildInputs = [ final.unzip ];
         unpackCmd = "unzip -q $curSrc";
