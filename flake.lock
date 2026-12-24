@@ -767,11 +767,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797866531,
-        "narHash": "sha256-+fXn3SoAeO5UmgLXA6eyMI2XwjXIL9OB26MgEFINCtE=",
+        "lastModified": 1798129080,
+        "narHash": "sha256-ZFaHPR+DfxBcD8L7UxADVMci51nDr5GrclveWU3Hcx4=",
         "owner": "ttak0422",
         "repo": "track",
-        "rev": "17015c84fe587fbf2f89c81002fe16b19ef68d5f",
+        "rev": "3ea23d1a18355c9319ab16951a68422c5c02c5b7",
         "type": "github"
       },
       "original": {
