@@ -5,6 +5,7 @@
   definitions,
   luaConfig,
   luaCheck,
+  environment,
   inputs',
 }:
 with sources;
@@ -179,6 +180,10 @@ with sources;
         },
       })
 
+      -- Nagi draws a native frame around the float. Keep cmp's defaults elsewhere.
+      local window_opts = vim.g.nagi and {
+        winhighlight = "Normal:NormalFloat,FloatBorder:FloatBorder,CursorLine:Visual,Search:None",
+      } or nil
       cmp.setup({
         snippet = {
           expand = function(args)
@@ -186,8 +191,8 @@ with sources;
           end,
         },
         window = {
-          completion = cmp.config.window.bordered(),
-          documentation = cmp.config.window.bordered(),
+          completion = cmp.config.window.bordered(window_opts),
+          documentation = cmp.config.window.bordered(window_opts),
         },
         mapping = cmp.mapping.preset.insert({
           ["<C-b>"] = cmp.mapping.scroll_docs(-4),
@@ -303,6 +308,47 @@ with sources;
       ]])
     ''
   );
+  tests.cmp-float-colors = luaCheck {
+    name = "cmp-float-colors";
+    ui = true;
+    preInit = lib.optionalString (environment == "nagi") "vim.g.nagi = true";
+    script = ''
+      local api = vim.api
+      local cmp = require("cmp")
+      local windows = cmp.get_config().window
+      if not vim.g.nagi then
+        local default = cmp.config.window.bordered().winhighlight
+        assert(windows.completion.winhighlight == default and windows.documentation.winhighlight == default)
+        vim.cmd.colorscheme("desert")
+        assert(api.nvim_get_hl(0, { name = "FloatBorder" }).link == "WinSeparator",
+          "non-Nagi UIs must keep the theme's border")
+        return
+      end
+
+      local win = api.nvim_open_win(api.nvim_create_buf(false, true), false, {
+        relative = "editor", row = 2, col = 2, width = 8, height = 1, border = "single", style = "minimal",
+      })
+      local plain = vim.wo[win].winhighlight
+      local function colors(winhighlight)
+        vim.wo[win].winhighlight = winhighlight
+        vim.cmd.redraw()
+        assert(vim.fn.screenstring(3, 4) == "─", "missing top border")
+        return vim.fn.screenattr(4, 4), vim.fn.screenattr(3, 4)
+      end
+      -- Exercise borders inherited from NormalFloat, WinSeparator and StatusLineNC.
+      for _, scheme in ipairs({ "sorairo", "desert", "evening" }) do
+        vim.cmd.colorscheme(scheme)
+        local float = api.nvim_get_hl(0, { name = "NormalFloat", link = false })
+        local border = api.nvim_get_hl(0, { name = "FloatBorder", link = false })
+        assert(border.bg == float.bg and border.ctermbg == float.ctermbg, scheme .. " border background")
+        local body, edge = colors(plain)
+        for _, name in ipairs({ "completion", "documentation" }) do
+          local cmp_body, cmp_edge = colors(windows[name].winhighlight)
+          assert(cmp_body == body and cmp_edge == edge, scheme .. " " .. name .. " must match a normal float")
+        end
+      end
+    '';
+  };
   tests.cmp-luasnip-expansion = luaCheck {
     name = "cmp-luasnip-expansion";
     preInit = ''

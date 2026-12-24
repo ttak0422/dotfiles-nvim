@@ -40,6 +40,21 @@ shared // {
   startupConfig = shared.startupConfig + ''
     if vim.g.nagi then
       vim.o.guifont = "PlemolJP Console NF:h15"
+
+      -- Register before the initial colorscheme and core's StatusLineNC relink.
+      -- Some themes inherit the border foreground from StatusLineNC.
+      vim.api.nvim_create_autocmd("ColorScheme", {
+        desc = "Match Nagi's native border background to the float",
+        callback = function()
+          local float = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false })
+          local border = vim.api.nvim_get_hl(0, { name = "FloatBorder", link = false })
+          if border.bg ~= float.bg or border.ctermbg ~= float.ctermbg then
+            border.bg, border.ctermbg = float.bg, float.ctermbg
+            vim.api.nvim_set_hl(0, "FloatBorder", border)
+          end
+        end,
+      })
+
       vim.keymap.set({ "n", "x", "s", "i", "c", "t" }, "<D-v>", function()
         local text = vim.fn.getreg("+")
         if text ~= "" then
