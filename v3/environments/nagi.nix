@@ -7,12 +7,30 @@ let
       if vim.g.nagi then
         for key, direction in pairs({ j = "down", k = "up" }) do
           local motion = "g" .. key
-          if vim.fn.maparg(key, "n") == motion then
-            vim.keymap.set("n", key, function()
-              local md = nagi and nagi.markdown
-              return md and md.scroll_key and md.scroll_key(direction) or motion
-            end, { expr = true, silent = true })
+          local function move()
+            if vim.bo.filetype ~= "markdown" or vim.v.count > 0 then
+              return motion
+            end
+            -- The line after a diagram and wrapped table cells need this too.
+            local md = nagi and nagi.markdown
+            return md and md.scroll_key and md.scroll_key(direction) or motion
           end
+          if vim.fn.maparg(key, "n") == motion then
+            vim.keymap.set("n", key, move, { expr = true, silent = true })
+          end
+          if vim.fn.mapcheck(motion, "n") == "" then
+            vim.keymap.set("n", motion, move, { expr = true, silent = true })
+          end
+        end
+
+        -- Older versions handle double clicks in the GUI and only accept the cursor as a target.
+        local overlay = vim.api.nvim_get_commands({ builtin = false }).NagiMarkdownOverlay
+        local click = vim.fn.mapcheck("<2-LeftMouse>", "n")
+        if overlay and overlay.nargs == "?" and (click == "" or click == "<Plug>(matchup-double-click)") then
+          local fallback = click == "" and "<2-LeftMouse>" or click
+          vim.keymap.set("n", "<2-LeftMouse>", function()
+            return nagi.markdown.open_overlay("mouse") and "" or fallback
+          end, { expr = true, silent = true })
         end
       end
     '';

@@ -86,7 +86,10 @@ with packages;
           name = "environment-${profile}";
           preInit =
             if environment == "neovide" then "vim.g.neovide = true"
-            else if environment == "nagi" then "vim.g.nagi = true"
+            else if environment == "nagi" then ''
+              vim.g.nagi = true
+              vim.api.nvim_create_user_command("NagiMarkdownOverlay", function() end, { nargs = "?" })
+            ''
             else "";
           script = ''
             local gui = vim.g.neovide == true or vim.g.nagi == true
@@ -124,14 +127,32 @@ with packages;
               local function press(key)
                 return vim.fn.maparg(key, "n", false, true).callback()
               end
-              assert(press("j") == "gj" and press("k") == "gk")
+              local function check_motion(down, up)
+                assert(press("j") == down and press("gj") == down)
+                assert(press("k") == up and press("gk") == up)
+              end
+              nagi.markdown.scroll_key = function() error("non-Markdown motion called Nagi") end
+              check_motion("gj", "gk")
+              vim.bo.filetype = "markdown"
+              nagi.markdown.scroll_key = nil
+              check_motion("gj", "gk")
+              -- A table or the first text line below a tall preview has no media at the cursor.
+              nagi.markdown.media_at_cursor = function() return nil end
               nagi.markdown.scroll_key = function(direction)
                 if direction == "down" then return "3<C-e>" end
                 if direction == "up" then return "3<C-y>" end
               end
-              assert(press("j") == "3<C-e>" and press("k") == "3<C-y>")
+              check_motion("3<C-e>", "3<C-y>")
               nagi.markdown.scroll_key = function() return nil end
-              assert(press("j") == "gj" and press("k") == "gk")
+              check_motion("gj", "gk")
+              local over_preview = false
+              nagi.markdown.open_overlay = function(target)
+                assert(target == "mouse")
+                return over_preview
+              end
+              assert(press("<2-LeftMouse>") == "<Plug>(matchup-double-click)")
+              over_preview = true
+              assert(press("<2-LeftMouse>") == "")
               for _, key in ipairs({ "<C-=>", "<C-+>" }) do
                 width = 200
                 press(key)
@@ -151,7 +172,7 @@ with packages;
               press("<C-->")
               assert(size == 10)
               nagi.markdown = nil
-              assert(press("j") == "gj" and press("k") == "gk")
+              check_motion("gj", "gk")
               press("<C-+>")
               assert(size == 11)
             else
