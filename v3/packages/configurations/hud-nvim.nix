@@ -193,6 +193,11 @@ with sources;
   tests.hud-path = luaCheck {
     name = "hud-path";
     ui = true;
+    preInit = ''
+      -- Make Meian switch backgrounds at startup regardless of the host appearance.
+      vim.o.background = 'light'
+      vim.env.PATH = '${pkgs.writeShellScriptBin "defaults" "echo Dark"}/bin:' .. vim.env.PATH
+    '';
     script = ''
       local api, hud = vim.api, require('hud')
       local base, cwd = vim.fn.tempname(), vim.fn.getcwd()
@@ -224,6 +229,22 @@ with sources;
       end
       local function bar_for(win)
         return api.nvim_eval_statusline(vim.wo[win].winbar, { winid = win, use_winbar = true, highlights = true })
+      end
+      local function check_colors()
+        local function color(name)
+          return api.nvim_get_hl(0, { name = name, link = false })
+        end
+        local bg = color('NormalFloat').bg
+        assert(bg and bg ~= color('Normal').bg)
+        assert(color('HudFilename').bg == bg and color('HudMuted').bg == bg, 'wrong winbar background')
+        assert(color('HudClean').bg == color('Function').fg, 'wrong winbar indicator color')
+        local inactive_bg = color('HudCleanNC').bg
+        assert(inactive_bg == color('HudMuted').fg)
+        assert(inactive_bg ~= color('HudClean').bg)
+        for _, name in ipairs({ 'HudClean', 'HudCleanNC', 'HudModified', 'HudReadOnly', 'HudTerminal' }) do
+          local badge = color(name)
+          assert(badge.bg and badge.bg ~= bg and badge.fg ~= badge.bg, name)
+        end
       end
       local function header(repository_name, filename, win)
         win = win or api.nvim_get_current_win()
@@ -272,6 +293,8 @@ with sources;
       end
       local ok, err = xpcall(function()
         assert(#api.nvim_get_autocmds({ group = 'hud-config' }) > 0, 'profile must configure HUD')
+        assert(vim.o.background == 'dark', 'Meian must apply the dark appearance at startup')
+        check_colors()
         vim.o.winminwidth, vim.o.winwidth = 1, 1
         vim.wo.number, vim.wo.relativenumber, vim.wo.wrap = false, false, false
         vim.wo.signcolumn, vim.wo.foldcolumn, vim.wo.winbar = 'no', '0', '''
@@ -283,16 +306,7 @@ with sources;
         for _, background in ipairs({ 'light', 'dark' }) do
           vim.o.background = background
           vim.cmd.colorscheme('sorairo')
-          local bg = api.nvim_get_hl(0, { name = 'HudFilename', link = false }).bg
-          assert(bg and bg ~= api.nvim_get_hl(0, { name = 'Normal', link = false }).bg)
-          assert(api.nvim_get_hl(0, { name = 'HudMuted', link = false }).bg == bg)
-          local inactive_bg = api.nvim_get_hl(0, { name = 'HudCleanNC' }).bg
-          assert(inactive_bg == api.nvim_get_hl(0, { name = 'HudMuted' }).fg)
-          assert(inactive_bg ~= api.nvim_get_hl(0, { name = 'HudClean' }).bg)
-          for _, name in ipairs({ 'HudClean', 'HudCleanNC', 'HudModified', 'HudReadOnly', 'HudTerminal' }) do
-            local badge = api.nvim_get_hl(0, { name = name, link = false })
-            assert(badge.bg and badge.bg ~= bg and badge.fg ~= badge.bg, name)
-          end
+          check_colors()
           header('repository', 'Example.txt')
         end
         api.nvim_buf_set_lines(0, 0, 1, false, { 'changed' })

@@ -26,7 +26,7 @@ with sources;
     macOS と Neovim 0.10 以上。macOS 以外では自動的に無効になる。
 
     ## 出典
-    [固定バージョンの README](https://github.com/ttak0422/meian.nvim/blob/c4550cc1158fb94dfda89dc388371d3e57391ac8/README.md)
+    [固定バージョンの README](https://github.com/ttak0422/meian.nvim/blob/58e7ebf0a0bcc03939f27ed480a63bc693053fea/README.md)
   '';
 
   plugin = sources.meian;

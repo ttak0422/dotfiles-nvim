@@ -648,11 +648,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795699994,
-        "narHash": "sha256-KQlwNKFZow/jdNJSDU9HqeJPUHWYXvNzgsQSbmhJEtI=",
+        "lastModified": 1798129321,
+        "narHash": "sha256-KmnP5Wv9e2D3cKptLOBgPNkV1BH2/eIuk2oQHajTTfM=",
         "owner": "ttak0422",
         "repo": "meian.nvim",
-        "rev": "c4550cc1158fb94dfda89dc388371d3e57391ac8",
+        "rev": "58e7ebf0a0bcc03939f27ed480a63bc693053fea",
         "type": "github"
       },
       "original": {
