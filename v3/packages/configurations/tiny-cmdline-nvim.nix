@@ -1,12 +1,13 @@
 {
-  pkgs,
   lib,
   sources,
-  definitions,
   luaConfig,
-  inputs',
+  luaCheck,
+  environment,
 }:
-with sources;
+let
+  isNagi = environment == "nagi";
+in
 {
   plugin = sources.tiny-cmdline-nvim;
   doc = ''
@@ -36,6 +37,47 @@ with sources;
         -- Keep search prompts centered as well as Ex commands.
         native_types = {},
       })
+    '' + lib.optionalString isNagi ''
+      -- setup() links the input to MsgArea, which may lack the native frame's background.
+      local function match_float_background()
+        local input = vim.api.nvim_get_hl(0, { name = "TinyCmdlineNormal", link = false })
+        local float = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false })
+        if input.bg ~= float.bg or input.ctermbg ~= float.ctermbg then
+          input.bg, input.ctermbg = float.bg, float.ctermbg
+          vim.api.nvim_set_hl(0, "TinyCmdlineNormal", input)
+        end
+      end
+      match_float_background()
+      vim.api.nvim_create_autocmd("ColorScheme", { callback = match_float_background })
     ''
   );
+  tests.tiny-cmdline-colors = luaCheck {
+    name = "tiny-cmdline-colors";
+    script = ''
+      local function color(name)
+        return vim.api.nvim_get_hl(0, { name = name, link = false })
+      end
+      local function check()
+        local input, message = color("TinyCmdlineNormal"), color("MsgArea")
+        ${if isNagi then ''
+          local float = color("NormalFloat")
+          assert(input.fg == message.fg, "keep the command-line foreground")
+          assert(input.bg == float.bg and input.ctermbg == float.ctermbg, "match the float background")
+          assert(input.bg == color("TinyCmdlineBorder").bg, "match the native border")
+          if vim.g.colors_name == "sorairo" then
+            assert(message.bg == nil, "ordinary messages must keep their original background")
+          end
+        '' else ''
+          assert(vim.deep_equal(input, message), "keep tiny-cmdline's default colors outside Nagi")
+        ''}
+      end
+      check()
+      vim.cmd.colorscheme("morimo2")
+      check()
+      vim.cmd.colorscheme("sorairo")
+      check()
+      vim.o.background = "light"
+      check()
+    '';
+  };
 }
