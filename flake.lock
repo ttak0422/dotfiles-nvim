@@ -687,11 +687,11 @@
         "nuget-packageslock2nix": "nuget-packageslock2nix"
       },
       "locked": {
-        "lastModified": 1798129479,
-        "narHash": "sha256-lXgYLUvnyZ45ryLce7RkJ5mnwaGpfOw6xnVzk3ySyWA=",
+        "lastModified": 1798205470,
+        "narHash": "sha256-hG982oyJzgU3ChbB5ra8KtirXGQWv0cAywKr0fN3SQE=",
         "owner": "ttak0422",
         "repo": "nagi",
-        "rev": "267fdd1396e053a9c9e516492f4a7803007f0760",
+        "rev": "9523e34eafe7cc0f084bc940517c189f9699a4c3",
         "type": "github"
       },
       "original": {
