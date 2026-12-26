@@ -19,6 +19,7 @@ with sources;
     - 文字列・関数・入れ子の部品で行を構成する。
     - 背景付きの winbar で左にファイル名、リポジトリ名、ブランチ、右に行番号と列番号を表示する。
     - 左端の4文字は通常時は塗りつぶし、未保存なら `**`、読み取り専用なら `RO`、端末なら `>_` を表示する。端末では行番号と列番号を省略する。
+    - アクティブなウィンドウでは左端の背景色でモードを示す。配色はカラースキームの変更に追従する。
     - 狭いときはブランチ、リポジトリ名の順に省略する。診断と Git 差分は浮動 HUD に残す。
     - イベント単位の更新キャッシュ、幅不足時の優先度、カーソルとの重なり回避を扱う。
 
@@ -56,12 +57,26 @@ with sources;
         return cached.root
       end
       local displaywidth = vim.fn.strdisplaywidth
+      local mode_names = {
+        i = 'Insert', R = 'Replace', c = 'Command', t = 'Terminal',
+        v = 'Visual', V = 'Visual', [vim.keycode('<C-v>')] = 'Visual',
+        s = 'Visual', S = 'Visual', [vim.keycode('<C-s>')] = 'Visual',
+      }
       local function indicator(buf, focused)
         local options = vim.bo[buf]
-        if options.buftype == 'terminal' then return '%#HudTerminal# >_ ' end
-        if options.modified then return '%#HudModified# ** ' end
-        if options.readonly or not options.modifiable then return '%#HudReadOnly# RO ' end
-        return focused and '%#HudClean#    ' or '%#HudCleanNC#    '
+        local text, hl = '    ', 'HudCleanNC'
+        if options.buftype == 'terminal' then
+          text, hl = ' >_ ', 'HudTerminal'
+        elseif options.modified then
+          text, hl = ' ** ', 'HudModified'
+        elseif options.readonly or not options.modifiable then
+          text, hl = ' RO ', 'HudReadOnly'
+        end
+        if focused then
+          local mode = api.nvim_get_mode().mode:sub(1, 1)
+          hl = 'HudMode' .. (mode_names[mode] or 'Normal')
+        end
+        return '%#' .. hl .. '#' .. text
       end
       local function literal(text)
         return (text:gsub('%%', '%%%%'))
@@ -143,7 +158,18 @@ with sources;
         local muted = color('Comment').fg or normal.fg
         local ink = normal.bg or bg
         api.nvim_set_hl(0, 'HudMuted', { fg = muted, bg = bg })
-        api.nvim_set_hl(0, 'HudClean', { bg = color('Function').fg or normal.fg })
+        -- Prefer the scheme's mini.statusline palette, then use its own accent colors.
+        for mode, source in pairs({
+          Normal = 'DiagnosticInfo', Insert = 'DiagnosticOk', Visual = 'Number',
+          Replace = 'DiagnosticError', Command = 'DiagnosticWarn', Terminal = 'DiagnosticHint',
+        }) do
+          local preset = color('MiniStatuslineMode' .. (mode == 'Terminal' and 'Other' or mode))
+          api.nvim_set_hl(0, 'HudMode' .. mode, {
+            fg = preset.bg and preset.fg or ink,
+            bg = preset.bg or color(source).fg or normal.fg,
+            bold = true,
+          })
+        end
         api.nvim_set_hl(0, 'HudCleanNC', { bg = muted })
         api.nvim_set_hl(0, 'HudModified', { fg = ink, bg = color('DiagnosticWarn').fg or muted, bold = true })
         api.nvim_set_hl(0, 'HudTerminal', { fg = ink, bg = color('DiagnosticOk').fg or vim.g.terminal_color_2 or muted, bold = true })
@@ -154,9 +180,8 @@ with sources;
       end
       highlights()
       api.nvim_create_autocmd('ColorScheme', { group = group, callback = highlights })
-      api.nvim_create_autocmd('User', { group = group, pattern = 'GitSignsUpdate', callback = function()
-        vim.cmd.redrawstatus()
-      end })
+      api.nvim_create_autocmd('ModeChanged', { group = group, command = 'redrawstatus' })
+      api.nvim_create_autocmd('User', { group = group, pattern = 'GitSignsUpdate', command = 'redrawstatus' })
       -- These events are outside hud.nvim's supported component dependencies.
       api.nvim_create_autocmd({ 'BufFilePost', 'DirChanged', 'BufWipeout' }, {
         group = group,
@@ -230,18 +255,24 @@ with sources;
       local function bar_for(win)
         return api.nvim_eval_statusline(vim.wo[win].winbar, { winid = win, use_winbar = true, highlights = true })
       end
+      local function color(name)
+        return api.nvim_get_hl(0, { name = name, link = false })
+      end
       local function check_colors()
-        local function color(name)
-          return api.nvim_get_hl(0, { name = name, link = false })
-        end
         local bg = color('NormalFloat').bg
         assert(bg and bg ~= color('Normal').bg)
         assert(color('HudFilename').bg == bg and color('HudMuted').bg == bg, 'wrong winbar background')
-        assert(color('HudClean').bg == color('Function').fg, 'wrong winbar indicator color')
+        assert(color('HudModeNormal').bg == color('DiagnosticInfo').fg)
+        assert(color('HudModeInsert').bg == color('DiagnosticOk').fg)
         local inactive_bg = color('HudCleanNC').bg
         assert(inactive_bg == color('HudMuted').fg)
-        assert(inactive_bg ~= color('HudClean').bg)
-        for _, name in ipairs({ 'HudClean', 'HudCleanNC', 'HudModified', 'HudReadOnly', 'HudTerminal' }) do
+        local seen = { [inactive_bg] = true }
+        for _, mode in ipairs({ 'Normal', 'Insert', 'Visual', 'Replace', 'Command', 'Terminal' }) do
+          local badge = color('HudMode' .. mode)
+          assert(badge.bg and badge.bg ~= bg and badge.fg ~= badge.bg and not seen[badge.bg], mode)
+          seen[badge.bg] = true
+        end
+        for _, name in ipairs({ 'HudCleanNC', 'HudModified', 'HudReadOnly', 'HudTerminal' }) do
           local badge = color(name)
           assert(badge.bg and badge.bg ~= bg and badge.fg ~= badge.bg, name)
         end
@@ -303,6 +334,10 @@ with sources;
         assert(result.code == 0, result.stderr)
         edit(repository .. '/src/example/Example.txt')
         header('repository', 'Example.txt')
+        vim.cmd.colorscheme('kanagawa')
+        assert(color('HudModeVisual').bg == color('MiniStatuslineModeVisual').bg)
+        vim.cmd.colorscheme('morimo2')
+        check_colors()
         for _, background in ipairs({ 'light', 'dark' }) do
           vim.o.background = background
           vim.cmd.colorscheme('sorairo')
@@ -338,25 +373,41 @@ with sources;
         local split = api.nvim_get_current_win()
         assert(bar_for(source).highlights[1].group == 'HudCleanNC')
         api.nvim_set_current_win(source)
-        assert(bar_for(source).highlights[1].group == 'HudClean')
+        assert(bar_for(source).highlights[1].group == 'HudModeNormal')
         assert(bar_for(split).highlights[1].group == 'HudCleanNC')
         api.nvim_set_current_win(split)
         local clean = bar_for(0).str
-        local function check_indicator(text, group)
+        local function check_indicator(text, inactive_group)
           local bar = bar_for(0)
           assert(bar.str == text .. clean:sub(5), 'Indicator shifted the winbar')
-          assert(bar.highlights[1].group == group, vim.inspect(bar.highlights))
+          assert(bar.highlights[1].group == 'HudModeNormal', vim.inspect(bar.highlights))
+          assert(bar_for(source).highlights[1].group == inactive_group)
         end
-        check_indicator('    ', 'HudClean')
+        check_indicator('    ', 'HudCleanNC')
         vim.bo.readonly = true
         check_indicator(' RO ', 'HudReadOnly')
         vim.bo.modified = true
         check_indicator(' ** ', 'HudModified')
+        local modes = {}
+        local observer = api.nvim_create_autocmd('ModeChanged', { callback = function()
+          local bar = bar_for(split)
+          modes[vim.v.event.new_mode] = {
+            bar.highlights[1].group, bar.str:sub(1, 4), bar_for(source).highlights[1].group,
+          }
+        end })
+        api.nvim_feedkeys(vim.keycode('i<Esc>v<Esc>V<Esc><C-v><Esc>gh<Esc>R<Esc>:<Esc>'), 'nx', false)
+        api.nvim_del_autocmd(observer)
+        for mode, name in pairs({
+          i = 'Insert', v = 'Visual', V = 'Visual', [vim.keycode('<C-v>')] = 'Visual',
+          s = 'Visual', R = 'Replace', c = 'Command', n = 'Normal',
+        }) do
+          assert(vim.deep_equal(modes[mode], { 'HudMode' .. name, ' ** ', 'HudModified' }), vim.inspect(modes))
+        end
         vim.bo.modified, vim.bo.readonly = false, false
         vim.bo.modifiable = false
         check_indicator(' RO ', 'HudReadOnly')
         vim.bo.modifiable = true
-        check_indicator('    ', 'HudClean')
+        check_indicator('    ', 'HudCleanNC')
         resized(34)
         header('repository', 'Example.txt')
         resized(22)
@@ -414,7 +465,7 @@ with sources;
         hud.refresh()
         assert(vim.wait(2000, function()
           local bar = bar_for(0)
-          return bar.str:sub(1, 5) == ' >_  ' and bar.highlights[1].group == 'HudTerminal'
+          return bar.str:sub(1, 5) == ' >_  ' and bar.highlights[1].group == 'HudModeNormal'
         end, 10), 'terminal must have its own four-cell indicator')
         assert(not bar_for(0).str:find('%d+,%d+'), 'terminal must hide the ruler')
       end, debug.traceback)
