@@ -24,6 +24,10 @@ plugins
     patches = (old.patches or [ ]) ++ [ ../patches/hud-nvim-modified.patch ];
   });
 
+  komado-nvim = plugins.komado-nvim.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../patches/komado-nvim-buffer.patch ];
+  });
+
   # Keep the parser/query versions paired with the pinned nixpkgs grammars.
   nvim-treesitter = pkgs.vimPlugins.nvim-treesitter.overrideAttrs {
     runtimeDeps = [ pkgs.tree-sitter ];

@@ -160,7 +160,6 @@ in
           { "#", "<Plug>(asterisk-z#)" },
           { "g*", "<Plug>(asterisk-gz*)" },
           { "g#", "<Plug>(asterisk-gz#)" },
-          { "<C-Space>", "<Cmd>OpenMenu<CR>" },
           { "<C-o>", "<Cmd>KomadoToggle<CR>" },
           { "<Leader>q", snacks.bufdelete.delete, "close buffer" },
           { "<Leader>Q", snacks.bufdelete.all, "close all buffers" },
@@ -245,7 +244,6 @@ in
           })
         end
         for lhs, rhs in pairs({
-          ["<C-Space>"] = "<C-n>",
           ["<C-S-Space>"] = "<C-p>",
           ["<C-a>"] = "<Home>",
           ["<C-e>"] = "<End>",

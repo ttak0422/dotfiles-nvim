@@ -1,0 +1,167 @@
+diff --git a/lua/komado/init.lua b/lua/komado/init.lua
+--- a/lua/komado/init.lua
++++ b/lua/komado/init.lua
+@@ -19,5 +19,5 @@
+ local function redraw(panel)
+   local st = panel._state
+-  if not st or not st.bufnr or not api.nvim_buf_is_valid(st.bufnr) then
++  if not st or st.external or not st.bufnr or not api.nvim_buf_is_valid(st.bufnr) then
+     return
+   end
+@@ -67,29 +67,49 @@
+ local function dispose(panel)
+   events.clear(panel)
+-  buffer.delete(panel._state)
++  if not panel._state.external then
++    buffer.delete(panel._state)
++  end
+   panel._state = nil
+ end
+
+-local function open_windows(panels, opened, silent)
++local function open_windows(panels, opened, silent, external)
+   for _, panel in ipairs(panels) do
+     if not panel._state or not window.is_open(panel._state) then
+       opened[panel] = { state = panel._state, open = panel.open }
+       local st = state.get_or_create(panel)
+-      local bufnr = buffer.get_or_create(st)
++      local bufnr = external or buffer.get_or_create(st)
+       if not silent then
+         fire(panel, "KomadoWindowBeforeOpen", { bufnr = bufnr })
+       end
+-      window.open(st, bufnr)
++      window.open(st, bufnr, external or st.external)
+       panel.open = true
+     end
+-  end
+-end
+-
+-local function attach(panels, focus, silent)
++    if external then
++      local st = panel._state
++      if not opened[panel] then
++        window.restore_buffer(st)
++        if st.bufnr ~= external then
++          api.nvim_win_set_buf(st.winid, external)
++        end
++      end
++      if not st.external then
++        events.clear(panel)
++        buffer.delete(st)
++      end
++      if st.bufnr ~= external then
++        panel.cursors = {}
++      end
++      st.bufnr, st.external, st.line_meta = external, true, {}
++      window.fix_size(st)
++    end
++  end
++end
++
++local function attach(panels, focus, silent, external)
+   state.remember_editor()
+   -- Build the layout before evaluating providers that use the panel width.
+   -- If a split does not fit, undo just this call's allocations.
+   local opened = {}
+-  local ok, err = pcall(open_windows, panels, opened, silent)
++  local ok, err = pcall(open_windows, panels, opened, silent, external)
+   if not ok then
+     for panel, prior in pairs(opened) do
+@@ -191,4 +211,19 @@
+         end)
+         return
++      end
++    end
++  end)
++  -- Unloading a guest can leave an unrelated replacement in the last
++  -- window. Release the panel without routing or closing that replacement.
++  on("BufUnload", function(args)
++    for _, panel in ipairs(panels) do
++      local st = panel._state
++      if st and st.external and st.bufnr == args.buf then
++        vim.schedule(function()
++          if panel._state == st and st.bufnr == args.buf and not api.nvim_buf_is_loaded(args.buf) then
++            panel.open = false
++            dispose(panel)
++          end
++        end)
+       end
+     end
+@@ -300,5 +335,6 @@
+
+ ---@param position? string|table
+----@param opts? {focus?: boolean}
++---A supplied buffer remains owned and rendered by the caller.
++---@param opts? {focus?: boolean, bufnr?: integer}
+ function M.open(position, opts)
+   local panels, options = select_panels(position, opts)
+@@ -306,5 +342,11 @@
+     error("komado: call komado.setup first")
+   end
+-  attach(panels, options.focus, false)
++  local buf = options.bufnr
++  if buf ~= nil then
++    assert(#panels == 1 and buf > 0 and api.nvim_buf_is_loaded(buf), "komado: expected one panel and a loaded buffer")
++    local st = panels[1]._state
++    assert(not state.is_panel_buffer(buf) or (st and st.external and st.bufnr == buf), "komado: buffer already in use")
++  end
++  attach(panels, options.focus, false, buf)
+   if #panels == 1 then
+     return panels[1]._state
+diff --git a/lua/komado/window.lua b/lua/komado/window.lua
+--- a/lua/komado/window.lua
++++ b/lua/komado/window.lua
+@@ -31,5 +31,5 @@
+ function M.restore_buffer(state, prior_win)
+   local winid, panel_buf = state.winid, state.bufnr
+-  if not M.is_open(state) or not panel_buf or not api.nvim_buf_is_valid(panel_buf) then
++  if not M.is_open(state) or not panel_buf or not api.nvim_buf_is_loaded(panel_buf) then
+     return
+   end
+@@ -47,5 +47,8 @@
+   local view = api.nvim_win_call(winid, vim.fn.winsaveview)
+   local target = prior_win or state_m.get_prior_win(tabid)
+-  if not is_editor(target, tabid, buf) then
++  if state.external then
++    -- Do not replace an editor when a file opener targets a hosted buffer.
++    target = nil
++  elseif not is_editor(target, tabid, buf) then
+     target = nil
+     for _, candidate in ipairs(api.nvim_tabpage_list_wins(tabid)) do
+@@ -75,5 +78,11 @@
+ end
+
+-local function apply_win_options(winid, axis)
++function M.fix_size(state)
++  local wo = vim.wo[state.winid][0]
++  wo.winfixwidth = edges[state.spec.window.position].axis == columns
++  wo.winfixheight = not wo.winfixwidth
++end
++
++local function apply_win_options(winid)
+   -- Set buffer-local values so a file replacing the panel inherits the
+   -- editor's display options instead of Komado's.
+@@ -87,7 +96,4 @@
+   wo.spell = false
+   wo.cursorline = true
+-  -- Preserve just the configured dimension during equalization.
+-  wo.winfixwidth = axis == columns
+-  wo.winfixheight = axis == rows
+ end
+
+@@ -119,10 +125,13 @@
+
+ ---Open at the outer edge without temporarily entering the panel.
+-function M.open(state, bufnr)
++function M.open(state, bufnr, external)
+   local opts = state.spec.window
+   local edge = edges[opts.position]
+   local size = configured_size(edge.axis, opts.size)
+   state.winid = api.nvim_open_win(bufnr, false, split_config(edge, size))
+-  apply_win_options(state.winid, edge.axis)
++  if not external then
++    apply_win_options(state.winid)
++  end
++  M.fix_size(state)
+   state._sticky_size = edge.axis.get(state.winid)
+   return state.winid

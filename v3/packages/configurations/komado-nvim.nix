@@ -16,6 +16,7 @@ in
   lazy = true;
   onCommands = [
     "KomadoToggle"
+    "KomadoMimori"
     "PomodoroStart"
     "PomodoroStop"
     "PomodoroPause"
@@ -31,11 +32,16 @@ in
 
     ## 主な機能
     - テキスト・ハイライト・行アクションの宣言的な組み立て。
-    - イベントによる更新とタブ間で共有するサイドバー。
-    - `window.sticky = true` で左端の高さを保ち、quickfix を編集領域の下に表示する。
+    - タブをまたいで表示する左右独立のパネル。
+    - `window.sticky = true` で左右の高さを保ち、quickfix を編集領域の下に表示する。
 
     ## 使い方
-    `require("komado").setup({ root = ... })` で内容を定義し、`open()`・`close()`・`toggle()`・`redraw()` で操作する。README のキーマップやコマンドは設定例であり、標準では登録されない。
+    - `Ctrl-o` / `:KomadoToggle` で左の作業パネルを開閉する。
+    - `:KomadoMimori` で左の `Agent Status` に移動する。Enter で選択した会話を右に開く。見出しの Enter で一覧、`n` で新規入力を開く。
+    - `vim.g.mimori = { status_limit = 5 }` のように左の表示件数を指定できる。既定は10件。設定を変更したら左で `r` を押す。
+    - `Agent Status` で `dd` は1件、`3dd` は3件、Visual モードの `d` は選択した会話を左だけで非表示にする。`u` で直前の操作を取り消す。実行や承認待ちなどの変化があれば再表示する。
+    - 会話名の色で状態を示す。行で `K` を押すと詳細、見出しで押すと色の凡例を表示する。もう一度 `K` を押すと閉じる。
+    - 左の `r` で更新し、`q` で左パネルだけを閉じる。
 
     ${lib.optionalString hasAgentTimeline ''
     `:KomadoTimeline [project-id]` selects a Track project from the configured vault (`~/track/`). In the sidebar, `t` selects a project for the current tab, `K` previews the current Timeline row, and `r` refreshes. Unassigned tabs hide the Timeline section; `:KomadoTimeline!` clears the current tab's selection. Tasks and recent updates use local timestamps. Only the currently visible Timeline polls, every five seconds. In the project picker, Ctrl-o uses an exact project ID from the prompt, while Enter uses the selected result. No project is created or changed automatically.
@@ -44,7 +50,7 @@ in
     README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/b3412b4c1ec4053b026fea0b057c60e2ca3621b7/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/754d3848694c7dd01d4b2d0ba6284b9c8f3495aa/README.md)
   '';
   dependPlugins = [
     definitions.worktab-nvim
@@ -356,7 +362,9 @@ in
             if item.kind == "file" then
               local function open(_, ctx)
                 local selected = ctx.ctx.item
-                vim.cmd("wincmd p")
+                local editor = require("komado.state").provider_win()
+                if not editor then return end
+                vim.api.nvim_set_current_win(editor)
                 vim.cmd("edit " .. vim.fn.fnameescape(selected.root .. "/" .. git_file_target(selected.path)))
               end
               return Line({
@@ -618,7 +626,7 @@ in
       end
 
       local function sync_timeline()
-        local state = require("komado.state").get()
+        local state = komado.get_state("left")
         local tab = vim.api.nvim_get_current_tabpage()
         local win = state and state.winid
         local view = win and vim.api.nvim_win_is_valid(win)
@@ -640,7 +648,7 @@ in
 
       local timeline_heading = "Timeline  [t:select K:detail]"
       local function focus_timeline()
-        local state = komado.open({ focus = true })
+        local state = komado.open("left", { focus = true })
         if not state.winid or not vim.api.nvim_win_is_valid(state.winid) then return end
         vim.api.nvim_set_current_win(state.winid)
         for index, line in ipairs(vim.api.nvim_buf_get_lines(state.bufnr, 0, -1, false)) do
@@ -659,7 +667,7 @@ in
           timelines[tab] = view
         end
         if tab ~= vim.api.nvim_get_current_tabpage() then return end
-        if focus then focus_timeline() else komado.open() end
+        if focus then focus_timeline() else komado.open("left") end
         sync_timeline()
       end
 
@@ -714,7 +722,7 @@ in
       vim.api.nvim_create_autocmd("User", {
         group = timeline_group, pattern = "TrackTimelineChanged",
         callback = function()
-          if active_timeline then vim.schedule(komado.redraw) end
+          if active_timeline then vim.schedule(function() komado.redraw("left") end) end
         end,
       })
       vim.api.nvim_create_autocmd("User", {
@@ -756,46 +764,100 @@ in
           local tab = vim.api.nvim_get_current_tabpage()
           timelines[tab], timeline_requests[tab] = nil, nil
           sync_timeline()
-          komado.redraw()
+          komado.redraw("left")
           return
         end
         select_timeline(opts.args)
       end, { nargs = "?", bang = true, desc = "Select a Track project for this tab (bang clears it)" })
 
     '' + ''
-      local MimoriStatus = dofile("${../support/mimori/status.lua}")
+      -- Komado detaches panels on TabLeave and recreates them on TabEnter.
+      -- Neovim can give their space back to a different split on each trip.
+      local layout_group = vim.api.nvim_create_augroup("DotfilesKomadoLayout", { clear = true })
+      local function panel_layout()
+        local panels = {}
+        for _, edge in ipairs({ "left", "right" }) do
+          local panel = komado.get_state(edge)
+          if panel and panel.winid then panels[panel.winid] = edge end
+        end
+        if not next(panels) then return end
+        local function identify(node)
+          if node[1] == "leaf" then
+            local edge = panels[node[2]]
+            if edge then node[1], node[2] = "panel", edge end
+          else
+            for _, child in ipairs(node[2]) do identify(child) end
+          end
+          return node
+        end
+        return { vim.o.columns, vim.o.lines, identify(vim.fn.winlayout()) }
+      end
+      vim.api.nvim_create_autocmd("TabLeave", {
+        group = layout_group,
+        callback = function()
+          local layout = panel_layout()
+          vim.t.komado_layout = layout and { layout, vim.fn.winrestcmd() }
+        end,
+      })
 
+      local sessions = dofile("${../support/mimori/status.lua}")
       komado.setup({
-        window = { position = "left", sticky = true, size = { ratio = 0.2, min = 32, max = 40 }, padding = 1 },
-        mappings = {
-          q = function()
-            komado.close()
-          end,
-          ${lib.optionalString hasAgentTimeline "t = function() select_timeline(nil, true) end,"}
-          r = function()
-            ${lib.optionalString hasAgentTimeline "refresh_timeline()"}
-            vim.cmd("MimoriRefresh")
-            komado.redraw()
-          end,
-        },
-        root = {
-          CurrentTab,
-          Separator,
-          ${lib.optionalString hasAgentTimeline "Timeline,"}
-          MimoriStatus,
-          utils.vertical_align(),
-          GitStatus,
-          Pomodoro,
-          Spacer,
-          Clock,
-          Spacer,
-          Footer,
+        panels = {
+          left = {
+            window = { sticky = true, size = { ratio = 0.2, min = 32, max = 40 }, padding = 1 },
+            mappings = {
+              q = function() komado.close("left") end,
+              n = sessions.new,
+              ${lib.optionalString hasAgentTimeline "t = function() select_timeline(nil, true) end,"}
+              r = function()
+                ${lib.optionalString hasAgentTimeline "refresh_timeline()"}
+                sessions.refresh()
+                komado.redraw("left")
+              end,
+            },
+            root = {
+              CurrentTab,
+              Separator,
+              ${lib.optionalString hasAgentTimeline "Timeline,"}
+              sessions.section,
+              utils.vertical_align(),
+              GitStatus,
+              Pomodoro,
+              Spacer,
+              Clock,
+              Spacer,
+              Footer,
+            },
+          },
+          right = {
+            window = { sticky = true, size = { ratio = 0.36, min = 30, max = 96 } },
+          },
         },
       })
 
+      vim.api.nvim_create_autocmd("TabEnter", {
+        group = layout_group,
+        callback = function()
+          local saved = vim.t.komado_layout
+          vim.t.komado_layout = nil
+          if saved and vim.deep_equal(saved[1], panel_layout()) and saved[2] ~= vim.fn.winrestcmd() then
+            vim.cmd(saved[2])
+          end
+        end,
+      })
+
       vim.api.nvim_create_user_command("KomadoToggle", function()
-        komado.toggle()
-      end, {})
+        komado.toggle("left")
+      end, { desc = "Toggle the left workspace panel" })
+      vim.api.nvim_create_user_command("KomadoMimori", function()
+        local left = komado.open("left", { focus = true })
+        for i, line in ipairs(vim.api.nvim_buf_get_lines(left.bufnr, 0, -1, false)) do
+          if vim.trim(line) == sessions.heading then
+            vim.api.nvim_win_set_cursor(left.winid, { i, 0 })
+            return
+          end
+        end
+      end, { desc = "Focus agent status on the left" })
       vim.api.nvim_create_user_command("PomodoroStart", pomodoro.start, {})
       vim.api.nvim_create_user_command("PomodoroStop", pomodoro.stop, {})
       vim.api.nvim_create_user_command("PomodoroPause", pomodoro.pause, {})
@@ -814,8 +876,15 @@ in
     script = ''
       local api = vim.api
       vim.cmd("KomadoToggle")
-      local sidebar = require("komado").get_state().winid
+      local komado = require("komado")
+      local sidebar = komado.get_state("left").winid
+      local sessions = komado.open("right").winid
       api.nvim_win_set_width(sidebar, 37)
+      -- Komado remembers panel widths after its scheduled layout pass.
+      local settled = false
+      vim.schedule(function() settled = true end)
+      assert(vim.wait(1000, function() return settled end))
+      local sessions_width = api.nvim_win_get_width(sessions)
       local left = api.nvim_get_current_win()
       local editor_col = api.nvim_win_get_position(left)[2]
       local editor_width = api.nvim_win_get_width(left)
@@ -833,16 +902,18 @@ in
       end
       local function check_widths()
         assert(api.nvim_win_get_width(sidebar) == 37 and api.nvim_win_get_width(right) == 53
-          and api.nvim_win_get_width(left) == left_width, "Keep the manually sized columns")
+          and api.nvim_win_get_width(left) == left_width and api.nvim_win_get_width(sessions) == sessions_width,
+          "Keep the manually sized columns and both panel widths")
       end
       for _, direct in ipairs({ false, true }) do
         if direct then vim.cmd.copen() else toggle() end
         assert(vim.wait(1000, function()
           return quickfix() ~= 0 and api.nvim_win_get_height(sidebar) == height
-        end), "Komado must stay full height with quickfix open")
+            and api.nvim_win_get_height(sessions) == height
+        end), "Both panels must stay full height with quickfix open")
         local qf = quickfix()
         assert(api.nvim_win_get_position(qf)[2] == editor_col and api.nvim_win_get_width(qf) == editor_width,
-          "Quickfix must span both editors to the right of Komado")
+          "Quickfix must span both editors between the panels")
         assert(api.nvim_get_current_win() == (direct and qf or right), "Keep the opener's focus behavior")
         check_widths()
         if direct then vim.cmd.cclose() else toggle() end
@@ -855,7 +926,7 @@ in
     name = "komado-clock";
     script = ''
       vim.cmd("KomadoToggle")
-      local sidebar = require("komado.state").get()
+      local sidebar = require("komado").get_state("left")
       local function check(width, dot)
         vim.api.nvim_win_set_width(sidebar.winid, width)
         vim.api.nvim_exec_autocmds("WinResized", {})
@@ -883,7 +954,7 @@ in
       assert(vim.fn.exists(":KomadoTimeline") == ${if hasAgentTimeline then "2" else "0"})
       vim.cmd("KomadoToggle")
       assert(vim.fn.exists(":KomadoTimeline") == ${if hasAgentTimeline then "2" else "0"})
-      local sidebar = require("komado.state").get()
+      local sidebar = require("komado").get_state("left")
       local function check(label, marks, bar)
         assert(vim.wait(1000, function()
           local lines = vim.api.nvim_buf_get_lines(sidebar.bufnr, 0, -1, false)
@@ -978,7 +1049,7 @@ in
     '';
     script = ''
       vim.cmd("KomadoToggle")
-      local lines = vim.api.nvim_buf_get_lines(require("komado.state").get().bufnr, 0, -1, false)
+      local lines = vim.api.nvim_buf_get_lines(require("komado").get_state("left").bufnr, 0, -1, false)
       local positions = {}
       for index, line in ipairs(lines) do
         for _, label in ipairs({ "Claude", "Codex", "Timeline", "" }) do
@@ -993,7 +1064,7 @@ in
       assert(#timeline_test.views == 0, "opening must not choose or create a project")
       local picker = package.loaded["dotfiles.komado_timeline_picker"]
       package.loaded["dotfiles.komado_timeline_picker"] = function(items, callback) callback(items[1]) end
-      local sidebar = require("komado.state").get()
+      local sidebar = require("komado").get_state("left")
       local sidebar_win, sidebar_buf = sidebar.winid, sidebar.bufnr
       local function split_windows()
         local splits = vim.tbl_filter(function(win)
@@ -1102,13 +1173,13 @@ in
       vim.cmd("wincmd H")
       local komado = require("komado")
       local reads = first.reads
-      komado.redraw()
-      komado.redraw()
+      komado.redraw("left")
+      komado.redraw("left")
       assert(first.reads == reads, "render providers must only read cached rows")
-      komado.close()
+      komado.close("left")
       assert(first.disposals > 0, "closing must stop polling and cancel reads")
       local watches = first.watches
-      komado.open()
+      komado.open("left")
       assert(first.watches > watches and first.reads > reads, "reopening must resume updates")
       local first_tab = vim.api.nvim_get_current_tabpage()
       local disposals = first.disposals
@@ -1116,7 +1187,7 @@ in
       local second_tab = vim.api.nvim_get_current_tabpage()
       assert(vim.wait(1000, function() return first.disposals > disposals end),
         "Switching to an unassigned tab must stop the first watcher")
-      sidebar_buf = require("komado.state").get().bufnr
+      sidebar_buf = require("komado").get_state("left").bufnr
       assert(not rendered():find("Timeline", 1, true), "New tab inherited the Timeline")
       vim.cmd("KomadoTimeline other")
       local other = timeline_test.views[2]
@@ -1156,7 +1227,7 @@ in
       vim.cmd("tabclose")
       assert(vim.wait(1000, function() return timeline_test.views[3].disposals == 1 end))
       package.loaded["dotfiles.komado_timeline_picker"] = picker
-      komado.close()
+      komado.close("left")
 
       for _, close in ipairs({
         function() vim.cmd("close") end,
@@ -1168,22 +1239,22 @@ in
       }) do
         vim.cmd("KomadoTimeline native-close")
         local view = timeline_test.views[#timeline_test.views]
-        vim.api.nvim_set_current_win(require("komado.state").get().winid)
+        vim.api.nvim_set_current_win(require("komado").get_state("left").winid)
         local before_close = view.disposals
         close()
         assert(vim.wait(1000, function() return view.disposals > before_close end),
           "native window closing must dispose polling and in-flight reads")
         local reads = view.reads
-        komado.redraw()
+        komado.redraw("left")
         assert(view.reads == reads, "hidden redraw must not resume reads")
-        komado.open()
+        komado.open("left")
         assert(view.reads > reads, "opening after native close must resume reads")
         local disposals, watches = view.disposals, view.watches
         vim.cmd("tabnew")
         assert(vim.wait(1000, function() return view.disposals > disposals end))
         vim.cmd("tabclose")
         assert(vim.wait(1000, function() return view.watches > watches end))
-        komado.close()
+        komado.close("left")
       end
     '';
   };

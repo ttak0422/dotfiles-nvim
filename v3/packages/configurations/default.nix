@@ -101,7 +101,6 @@ let
     md-render-nvim = load ./md-render-nvim.nix;
     mdpaste-nvim = load ./mdpaste-nvim.nix;
     meian = load ./meian.nix;
-    menu = load ./menu.nix;
     mimori = load ./mimori.nix;
     minty = load ./minty.nix;
     mkdir-nvim = load ./mkdir-nvim.nix;

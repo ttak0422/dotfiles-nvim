@@ -48,10 +48,63 @@ repository root with the pinned dependencies.
 
 ```sh
 nix run .#v3/default -- +Mimori
-nix run .#v3/nagi
+nix run .#v3/nagi -- +KomadoMimori +MimoriNew
 nix build --no-link \
   .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori
 ```
+
+To try a sibling Mimori checkout with both Komado panels open, run
+the following from the dotfiles-nvim root. The override leaves the lock file unchanged.
+
+```sh
+nix run .#v3/nagi --override-input v3-mimori ../mimori -- +KomadoMimori +MimoriToggle
+```
+
+The center stays available for ordinary editing. The two panels open
+and close independently.
+
+- **Left** — Ctrl-O toggles the workspace. `:KomadoMimori`
+  focuses **Agent Status**, opening the workspace if needed. Press Enter
+  on the heading for the full list or on a status row for its conversation.
+  Both open on the right. Press `n` for a new draft, `r` to refresh and `q`
+  to close the left panel.
+- **Right** — Ctrl-Space or `:MimoriToggle` hides or restores the current
+  session view. The first press opens the full list. Press `n` to write
+  the first prompt in the middle of the right panel. The conversation
+  header shows the session name and model. Use `/name My task` before
+  the first send or `/rename Updated task` in a reply. In a conversation,
+  press `i` to reply below the messages. Page Up and Page Down scroll
+  history while you type. Esc then `q` returns to the full conversation
+  and keeps the draft. `D` opens changes, Enter
+  shows a patch and Backspace returns to the file list. `T` opens a shell.
+  These views use the same window. Press `q` in the main conversation or
+  list to hide the session.
+
+Ctrl-Space works in normal and insert mode and inside the Mimori shell.
+Drafts survive the toggle and reopen in normal mode. Ctrl-N and Ctrl-P
+move through completion candidates.
+
+**Agent Status** shows up to 10 sessions by default. Set `status_limit` to a
+positive integer in `vim.g.mimori` to change the left panel only. Press `r`
+in the left panel to apply a change while it is open. Extra sessions appear
+as `+N more`. Press Enter on that row to open the full list.
+
+```lua
+vim.g.mimori = vim.tbl_extend("force", vim.g.mimori or {}, { status_limit = 5 })
+```
+
+Use `dd` on a session to hide it from **Agent Status**. Use a count such
+as `3dd`, or select rows with `V` and press `d`. Only session rows in the
+selection are affected. Press `u` to restore the last batch. The right
+list, conversation, unread flags and running tasks are unchanged.
+
+The color of a session name shows its status. Press `K` on the heading for
+the color key, or on a row for its full title, status, model, last update
+and pending counts. Press `K` again or move the cursor to close the preview.
+
+Hidden rows stay hidden through refreshes and panel toggles in the current
+editor. Starting or finishing a turn, a new approval request or a queue
+change brings the session back. Restarting the editor clears the filter.
 
 Use `:MimoriNew` to start a conversation. On first use the picker offers
 Codex and Claude Code when their respective CLIs are available locally.
@@ -60,11 +113,6 @@ change it with `:MimoriProfile`. Cancelling preserves your previous choice.
 Configure authentication, provider and model in the selected CLI. For
 Bedrock, configure Claude Code and select it in Mimori. Existing threads
 keep their original adapter, including older Claude and Bedrock threads.
-
-Use `:Mimori` to open the thread list. In Komado, press Enter on a status
-row to open the corresponding thread in the editing area. Close the sidebar
-to unsubscribe from its updates. The chat and any pending approvals remain
-available in Mimori.
 
 Mimori v2 uses its own state directory. The v1 collector's SQLite history
 stays in place and is not imported.
@@ -76,5 +124,5 @@ profiles share a separate selection and sessions in
 directory. Keep separate paths for unrelated accounts and environments.
 
 Mimori stores session metadata by default. To save conversation text for
-turns sent from this editor, set `vim.g.mimori = { history = true }` before
+turns sent from this editor, include `history = true` in `vim.g.mimori` before
 the plugin loads. Saved text can be read by clients sharing the state directory.
