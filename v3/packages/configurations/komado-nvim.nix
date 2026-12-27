@@ -1004,7 +1004,7 @@ in
             callback(nil, { projects = { { project_id = "fixture", title = "Fixture" } } })
           end,
           new = function(id, options)
-            assert(options.vault_dir == os.getenv("HOME") .. "/track/")
+            assert(vim.fs.normalize(options.vault_dir) == vim.fs.normalize(os.getenv("HOME") .. "/track"))
             local view = { project_id = id, reads = 0, watches = 0, disposals = 0 }
             view.refresh = function()
               view.reads = view.reads + 1
