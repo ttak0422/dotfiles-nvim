@@ -668,11 +668,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798302487,
-        "narHash": "sha256-K3sBYhFmZcG+D2X7gYl3K1SaUfkENTl6QpuzaE4gTok=",
+        "lastModified": 1798336876,
+        "narHash": "sha256-satz1GJOdjWZkG7VH7pj2hWqXBAafUEF1jN/8fAguXo=",
         "owner": "ttak0422",
         "repo": "mimori",
-        "rev": "a42fa2a5d5843e00ebc43144851ea92804462d61",
+        "rev": "f436b31e2a0c188b528354315e238c276dddc7a3",
         "type": "github"
       },
       "original": {
