@@ -79,6 +79,12 @@ end)
 assert(image_count == 1, "Vimwiki image discovery query changed")
 assert(wp:children().html and wp:children().yaml, "Vimwiki lost stock injections")
 assert(captures(wp, wiki, "markdown") > 0, "Vimwiki lost block highlights")
+local function highlighter_query(buf)
+	return ts.highlighter.active[buf]:get_query("markdown"):query()
+end
+-- Vimwiki uses a Markdown parser explicitly, independent of its filetype.
+ts.start(wiki, "markdown")
+assert(highlighter_query(wiki).has_conceal_line, "Vimwiki lost its original Markdown query")
 local md = buffer("markdown", text)
 local p = parse(md)
 assert(p:lang() == "markdown", "block-parser language identity changed")
@@ -99,6 +105,9 @@ for _ = 1, 4 do
 	vim.api.nvim_exec_autocmds("FileType", { buffer = md })
 end
 assert(ts.highlighter.active[md], "repeated FileType lost highlighter")
+local host = highlighter_query(md)
+assert(not host.has_conceal and not host.has_conceal_line, "Markdown redraw would check hidden fences")
+assert(highlighter_query(wiki).has_conceal_line, "host settings leaked to Vimwiki")
 assert(parse(md) == p and not p:children().markdown_inline, "repeated FileType changed policy")
 vim.api.nvim_win_set_cursor(0, { 4, 0 })
 require("vim.treesitter._headings").jump({ count = 1 })
@@ -179,6 +188,95 @@ local lp = ts.get_parser(lua, "lua")
 lp:parse(true)
 assert(captures(lp, lua, "lua") > 0, "ordinary Lua highlighting changed")
 assert(ts.highlighter.active[lua].tree == lp, "ordinary Lua highlighter not attached")
+-- Prose has no host highlights. Keep the parser for navigation, then wake
+-- the highlighter when an edit introduces a possible fence in any window.
+local function expect_prose(buf)
+	assert(
+		vim.wait(1000, function()
+			return not ts.highlighter.active[buf] and vim.bo[buf].syntax == ""
+		end),
+		"prose started highlighting"
+	)
+end
+local prose = buffer("markdown", { "# First", "", "A **paragraph**.", "", "# Second" })
+expect_prose(prose)
+assert(vim.b[prose].matchup_matchparen_deferred == 1 and not vim.b[lua].matchup_matchparen_deferred)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+require("vim.treesitter._headings").jump({ count = 1 })
+assert(vim.api.nvim_win_get_cursor(0)[1] == 5, "prose lost heading navigation")
+vim.api.nvim_exec_autocmds("FileType", { buffer = prose })
+vim.api.nvim_buf_set_lines(prose, 2, 3, false, { "two `` and ~~ are not fences" })
+expect_prose(prose)
+vim.api.nvim_set_current_buf(lua)
+vim.api.nvim_buf_set_lines(prose, 2, 3, false, { "> ~~~lua", "> local x = 1", "> ~~~" })
+assert(
+	vim.wait(1000, function()
+		return ts.highlighter.active[prose] ~= nil
+	end),
+	"pasted fence did not start highlighting"
+)
+assert(captures(parse(prose), prose, "lua") > 0 and vim.api.nvim_get_current_buf() == lua)
+assert(not highlighter_query(prose).has_conceal, "pasting code restored conceal directives")
+local typing = buffer("markdown", { "``lua", "local a = 42", "" })
+expect_prose(typing)
+vim.api.nvim_buf_set_text(typing, 0, 2, 0, 2, { "`" })
+assert(
+	vim.wait(1000, function()
+		return ts.highlighter.active[typing] ~= nil
+	end),
+	"typing a third backtick did not activate the highlighter"
+)
+assert(captures(parse(typing), typing, "lua") > 0)
+local changed = buffer("markdown", { "no code" })
+vim.api.nvim_buf_set_lines(changed, 0, -1, false, { "```lua" })
+vim.bo[changed].filetype = "lua"
+local closed = buffer("markdown", { "no code" })
+vim.api.nvim_buf_set_lines(closed, 0, -1, false, { "~~~lua" })
+vim.api.nvim_buf_delete(closed, { force = true })
+local drained = false
+vim.schedule(function()
+	drained = true
+end)
+assert(vim.wait(1000, function()
+	return drained
+end))
+assert(ts.highlighter.active[changed].tree:lang() == "lua" and not vim.b[changed].matchup_matchparen_deferred)
+local path = vim.fn.tempname() .. ".md"
+vim.fn.writefile({ "# Head", "", "prose" }, path)
+local at_display
+vim.api.nvim_create_autocmd("BufWinEnter", {
+	pattern = "*.md",
+	once = true,
+	callback = function(event)
+		at_display = not ts.highlighter.active[event.buf] and vim.bo[event.buf].syntax == ""
+	end,
+})
+vim.cmd("silent edit " .. vim.fn.fnameescape(path))
+local reloaded = vim.api.nvim_get_current_buf()
+assert(at_display, "the first redraw would parse the entire prose buffer")
+expect_prose(reloaded)
+vim.fn.writefile({ "# Head", "", "```lua", "local n = 1", "```", "" }, path)
+vim.cmd("silent edit!")
+assert(
+	vim.wait(1000, function()
+		return ts.highlighter.active[reloaded] ~= nil
+	end),
+	"reloading a fence did not activate the highlighter"
+)
+assert(captures(parse(reloaded), reloaded, "lua") > 0)
+-- Match-up still highlights both delimiters after the cursor settles.
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = reloaded })
+local ns = vim.api.nvim_get_namespaces()["vim-matchup"]
+assert(
+	vim.wait(1500, function()
+		local marks = vim.api.nvim_buf_get_extmarks(reloaded, ns, 0, -1, {})
+		return #marks == 2 and marks[1][2] == 2 and marks[2][2] == 4
+	end, 20),
+	"deferred fence highlighting did not settle"
+)
+vim.cmd("normal %")
+assert(vim.fn.line(".") == 5, "Match-up fence motion stopped working")
 -- Query behavior changes only Markdown buffers, not parser availability.
 assert(ts.language.add("markdown_inline"))
-print("Markdown fenced highlights: captures, boundaries, lifecycle and unaffected sources passed")
+assert(vim.v.errmsg == "", vim.v.errmsg)
