@@ -126,3 +126,39 @@ directory. Keep separate paths for unrelated accounts and environments.
 Mimori stores session metadata by default. To save conversation text for
 turns sent from this editor, include `history = true` in `vim.g.mimori` before
 the plugin loads. Saved text can be read by clients sharing the state directory.
+
+### Work context
+
+All profiles include the Mimori, GitHub and Track CLIs. Open the context
+browser directly or start with the Komado panel.
+
+```sh
+nix run .#v3/default -- +MimoriContext
+nix run .#v3/nagi -- +KomadoMimori +MimoriContext
+```
+
+Press Enter on **Work Context** on the left or press `C` in a draft on
+the right. Use `:MimoriTrack search terms` to search the current vault.
+Enter on a result shows the saved note. Press `a` to append a quote to
+the original draft, or `l` to link the note to Work. `:MimoriWork`
+shows saved references and sessions. Press Enter to reopen either. The
+left panel shows the title, review and CI summary while the detail is visible.
+
+`:MimoriPR` opens the current GitHub PR. `:MimoriIssue` lists issues.
+The context menu also includes Git worktrees, Bitbucket Cloud, Linear,
+Jira Cloud and Confluence Cloud. Configure each service as described
+in the [Mimori context guide](https://github.com/ttak0422/mimori/blob/f436b31e2a0c188b528354315e238c276dddc7a3/docs/context.md).
+GitHub writes require confirmation.
+
+Personal profiles use Track's current vault by default. Opening a Markdown
+file keeps the vault selected by `TRACK_VAULT` or Track's configuration.
+For `biz` and `neovide-biz`, set `MIMORI_BUSINESS_TRACK_VAULT` to a registry name or
+absolute path to enable Track in Mimori. An explicit
+`vim.g.mimori.context.track_vault` takes precedence for any profile.
+Set options before the first Mimori or Komado command.
+
+```lua
+vim.g.mimori = vim.tbl_extend("force", vim.g.mimori or {}, {
+  context = { track_vault = "research", watch_interval = 60000 },
+})
+```

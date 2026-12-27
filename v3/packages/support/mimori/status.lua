@@ -205,6 +205,63 @@ end, function(item)
   })
 end)
 
+local section = {
+  Line({
+    mappings = {
+      ["<CR>"] = function() launch("open") end,
+      K = function() detail() end,
+    },
+    { provider = heading, hl = "Title" },
+  }),
+  { update = { "User", pattern = event }, rows },
+}
+
+if require("mimori").context then
+  local context = require("mimori.context")
+  local function focus()
+    local right = komado.get_state("right")
+    local win = right and right.winid
+    if win and api.nvim_win_is_valid(win) and api.nvim_win_get_tabpage(win) == api.nvim_get_current_tabpage()
+      and api.nvim_win_get_buf(win) == right.bufnr and vim.bo[right.bufnr].filetype:match("^mimori") then
+      -- Open from the visible draft or thread to keep its reply destination.
+      api.nvim_set_current_win(win)
+      if vim.bo[right.bufnr].filetype == "mimori-context" then return end
+    else
+      local editor = require("komado.state").provider_win()
+      if editor then api.nvim_set_current_win(editor) end
+    end
+    launch("context")
+  end
+  table.insert(section, Line({
+    mappings = { ["<CR>"] = focus },
+    { provider = "Work Context", hl = "Title" },
+  }))
+  table.insert(section, {
+    update = { "User", pattern = "MimoriContextChanged" },
+    require("komado.utils").mapped_list(function()
+      local item = context.summary()
+      if not item then return {} end
+      local out = { { text = item.label, hl = item.stale and "WarningMsg" or "Normal" } }
+      if item.stale then
+        table.insert(out, { text = "Refresh failed", hl = "WarningMsg" })
+      else
+        if item.state then
+          local state = item.state .. (item.watching and " · Watching" or "")
+          table.insert(out, { text = state, hl = item.watching and "MimoriRunning" or "Comment" })
+        end
+        if item.review then table.insert(out, { text = item.review, hl = "Comment" }) end
+        if item.checks then table.insert(out, { text = item.checks, hl = item.hl }) end
+      end
+      return out
+    end, function(item)
+      return Line({
+        mappings = { ["<CR>"] = focus },
+        { provider = item.text, hl = item.hl },
+      })
+    end),
+  })
+end
+
 return {
   heading = heading,
   new = function() launch("new", "") end,
@@ -213,14 +270,5 @@ return {
     redraw()
     status.refresh()
   end,
-  section = {
-    Line({
-      mappings = {
-        ["<CR>"] = function() launch("open") end,
-        K = function() detail() end,
-      },
-      { provider = heading, hl = "Title" },
-    }),
-    { update = { "User", pattern = event }, rows },
-  },
+  section = section,
 }
