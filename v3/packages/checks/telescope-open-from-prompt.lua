@@ -21,7 +21,7 @@ vim.fn.setfperm(cli, "rwx------")
 require("track.client").bin = function() return cli end
 package.loaded["track.vault"] = { current_name = function() return "" end }
 local created, opened = {}, {}
-package.loaded["track.create"] = { create = function(title) created[#created + 1] = title end }
+package.loaded["track.create"] = { open_page = function(title) created[#created + 1] = title end }
 require("track.editor_view").open = function(path) opened[#opened + 1] = path; return true end
 
 local function picker()
@@ -45,6 +45,7 @@ end
 assert(not package.loaded.telescope, "Track setup loaded Telescope before its first search")
 vim.cmd("Track search_title foo")
 local _, title = picker()
+assert(title.finder.kind == "page")
 selected(function(value) return value.path == file end, title)
 title:set_prompt("  exact title  ")
 press("<C-o>", "n")
@@ -60,11 +61,25 @@ body:set_prompt("exact body")
 press("<C-o>")
 assert(vim.deep_equal(created, { "exact title", "exact body" }))
 
-vim.cmd("Telescope track search_body default_text=foo")
+vim.cmd("Telescope track search_body kind=page default_text=foo")
 local _, extension_body = picker()
 extension_body:set_prompt("from extension")
 press("<C-o>")
 assert(vim.deep_equal(created, { "exact title", "exact body", "from extension" }))
+
+for kind, command in pairs({
+  record = "Track search_title --kind record foo",
+  journal = "Telescope track search_body kind=journal default_text=foo",
+}) do
+  vim.cmd(command)
+  local prompt, search = picker()
+  assert(search.finder.kind == kind)
+  for _, mode in ipairs({ "i", "n" }) do
+    assert(vim.fn.maparg("<C-o>", mode, false, true).buffer ~= 1,
+      "page creation must not be mapped in " .. kind .. " searches")
+  end
+  require("telescope.actions").close(prompt)
+end
 
 vim.cmd("Telescope track search_title default_text=foo")
 local _, extension_search = picker()

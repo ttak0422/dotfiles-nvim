@@ -146,16 +146,18 @@ end
 
 function M.setup_track()
   local track = require("track.telescope")
-  local function create_note(buf, prompt)
+  local function open_page(buf, prompt)
     require("telescope.actions").close(buf)
-    require("track.create").create(vim.trim(prompt))
+    require("track.create").open_page(vim.trim(prompt))
   end
   for _, name in ipairs({ "search_title", "search_body" }) do
-    local search = M.with_mapping(track[name], create_note)
+    local search = track[name]
+    local search_pages = M.with_mapping(search, open_page)
     track[name] = function(opts)
       -- Load the configured picker before the first :Track search, too.
       require("telescope")
-      return search(opts)
+      if opts and opts.kind and opts.kind ~= "page" then return search(opts) end
+      return search_pages(opts)
     end
   end
 end

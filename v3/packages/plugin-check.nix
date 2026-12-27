@@ -33,7 +33,7 @@ let
         argv.extend(["--cmd", f"lua dofile({pre_init!r})"])
     nvim = pynvim.attach("child", argv=argv)
     try:
-        assert nvim.exec_lua('return package.loaded.divine ~= nil')
+        assert nvim.exec_lua('return require("divine").assert_startup()')
         assert nvim.exec_lua('return vim.tbl_contains(vim.v.argv, vim.env.PLUGIN_TEST_BUNDLE .. "/init.lua")')
         assert nvim.eval("v:errmsg") == "", (nvim.eval("v:errmsg"), nvim.command_output("messages"))
         if ${if ui then "True" else "False"}:

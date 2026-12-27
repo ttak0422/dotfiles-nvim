@@ -128,7 +128,8 @@ in
     Telescope 本体と拡張をまとめ、picker と選択 UI の設定を共有する。
 
     `<Leader>ft` は `:Telescope pterm sessions`、`<Leader>fT` は `:Telescope pterm grep` を開く。
-    pterm のセッション一覧、worktab、Track のタイトル・本文検索では、`<C-o>` で候補ではなく入力欄を使う。
+    pterm のセッション一覧、worktab、Track のページ検索では、`<C-o>` で入力欄の文字列を使う。
+    Track では入力したタイトルのページを開くか、新しく作成する。記録や日誌の検索にはこの操作を割り当てない。
     pterm では `name command args...` も使える。worktab と pterm のセッション一覧では `<C-x>` で選択中の項目を閉じる。
     pterm では選択したセッションとその実行中のプロセスだけを終了し、子セッションは残す。
 

@@ -28,6 +28,9 @@ let
           _G.pterm_test_calls.list = _G.pterm_test_calls.list + 1
           return { "fixture/dev", "fixture/test session" }
         end
+        module.attach = function(name)
+          _G.pterm_test_calls.attached = name
+        end
         module.kill = function(name)
           table.insert(_G.pterm_test_calls.kills, name)
         end
@@ -50,12 +53,13 @@ in
 
     ## 使い方
     `:Pterm new dev` で開き、`:Pterm list` で一覧、`:Pterm redraw dev` で再描画する。`:Pterm kill dev` はセッションを終了する。Telescope 連携は `:Telescope pterm sessions` / `:Telescope pterm grep`。
+    `:Pterm attach dev` は既存のセッションにだけ接続する。エージェントから端末を引き継ぐ手順は `pterm --skill` で確認できる。
 
     ## 要件
     Neovim 0.10 以上と flakes 有効の Nix。対応環境は x86_64 / aarch64 Linux と Apple Silicon macOS。管理接続には protocol version 2 が必要。
 
     ## 出典
-    [固定バージョンの README](https://github.com/ttak0422/pterm/blob/b61b17d02365954e40281391a8304f449255b123/README.md)
+    [固定バージョンの README](https://github.com/ttak0422/pterm/blob/8b97843ec94d37b6c9ce00ae3b1dcb6d2561ba34/README.md)
   '';
 
   lazy = true;
@@ -84,9 +88,12 @@ in
       assert(calls.setup == 1 and calls.list == 1, "first command did not reach real Pterm list routing")
       assert(not package.loaded.telescope, "standalone Pterm must not load Telescope")
       local completion = vim.fn.getcompletion("Pterm ", "cmdline")
-      for _, name in ipairs({ "new", "list", "redraw", "dump", "kill" }) do
+      for _, name in ipairs({ "new", "attach", "list", "redraw", "dump", "kill" }) do
         assert(vim.tbl_contains(completion, name), "missing subcommand completion: " .. name)
       end
+      assert(vim.deep_equal(vim.fn.getcompletion("Pterm attach fixture/d", "cmdline"), { "fixture/dev" }))
+      vim.cmd("Pterm attach fixture/dev")
+      assert(calls.attached == "fixture/dev", "attach must use the existing session")
       assert(vim.deep_equal(vim.fn.getcompletion("Pterm kill fixture/d", "cmdline"), { "fixture/dev" }),
         "session completion lost filtering or arguments")
       vim.cmd([[Pterm kill fixture/test\ session]])
