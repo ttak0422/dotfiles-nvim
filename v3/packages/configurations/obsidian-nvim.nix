@@ -34,7 +34,7 @@ with sources;
     Neovim 0.11.0 以降。補完・検索は ripgrep、画像貼り付けは macOS で pngpaste、Linux で xclip / wl-clipboard が必要。必須の追加プラグインはなく、picker などの連携は任意。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/obsidian-nvim/obsidian.nvim/blob/15af492b64f4677959fe95008f1d5b782fe1f86a/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/obsidian-nvim/obsidian.nvim/blob/1e8bf4169f4290e496185a0583ae8bd3ab537d5c/README.md)
   '';
   dependPlugins = [
     definitions.nvim-cmp

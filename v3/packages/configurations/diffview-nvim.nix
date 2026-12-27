@@ -25,7 +25,7 @@ with sources;
     Neovim 0.10.0 以上と LuaJIT。VCS は Git 2.31.0 以上、Mercurial 5.4.0 以上、Sapling、Jujutsu 0.38.0 以上、Perforce 2019.1 以上のいずれか。アイコン用プラグインは任意。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/dlyongemallo/diffview.nvim/blob/fae72d6c981075dce2e0f946f002382ce0cb44e1/README.md)
+    [固定リビジョンの README](https://github.com/dlyongemallo/diffview.nvim/blob/a33b75f7a611e5861599d7d52577c1625244a49c/README.md)
   '';
   plugin = sources.diffview-nvim;
   lazy = true;

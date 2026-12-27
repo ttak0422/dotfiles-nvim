@@ -25,7 +25,7 @@ with sources;
     Neovim 0.7.0 以上、インストール済み uv。picker 統合を使う場合は Snacks.nvim や Telescope.nvim などの対応 UI が必要。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/benomahony/uv.nvim/blob/b0bce1b61584fde99c316aa0587a4996c52df206/README.md)
+    [固定リビジョンの README](https://github.com/benomahony/uv.nvim/blob/62133bdaabba24e879a8b7fb8a75f24b54c2c9f6/README.md)
   '';
   # setup probes Telescope immediately; retain v2's Python entry point so the
   # optional picker does not defeat Telescope's command/module lazy loading.

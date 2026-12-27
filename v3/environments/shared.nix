@@ -190,7 +190,7 @@ with packages;
           snacks-nvim
           sorairo
           nvim-config-local
-        ];
+        ] ++ pkgs.lib.optional (environment == "nagi") vim-matchup;
         preConfig = configurations.editorPreConfig;
         config = pkgs.lib.concatStringsSep "\n" ([
           configurations.editorConfig

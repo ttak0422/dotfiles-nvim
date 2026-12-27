@@ -35,7 +35,9 @@
 
     # javaPackages
     junit-console = {
-      url = "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.10.2/junit-platform-console-standalone-1.10.2.jar";
+      # Run the console on JDK 17+ (the default project JDK is 21).
+      # It can still discover tests compiled for Java 8 and 11.
+      url = "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/6.1.3/junit-platform-console-standalone-6.1.3.jar";
       flake = false;
     };
     jol = {
@@ -99,7 +101,7 @@
           v3Pkgs = import inputs.v3-nixpkgs {
             inherit system;
             overlays = (import ./overlays.nix { inherit inputs inputs'; }) ++ [
-              (import ./v3/dependencies.nix)
+              (import ./v3/dependencies.nix { stable = inputs'.nixpkgs-stable.legacyPackages; })
               (_: _: {
                 # Keep editor and language-server closures on the pinned upstream recipes.
                 inherit (v3Base) neovim-unwrapped jdt-language-server;

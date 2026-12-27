@@ -154,7 +154,7 @@ in
     LuaJIT 付き Neovim 0.11.7 以上と plenary.nvim。live_grep / grep_string には ripgrep が必要。fd、アイコン、ネイティブソーターは推奨の追加機能。
 
     ## 出典
-    [固定バージョンの README](https://github.com/nvim-telescope/telescope.nvim/blob/40aedd8a68c78a656a10a8d62d80c54af59420fb/README.md)
+    [固定バージョンの README](https://github.com/nvim-telescope/telescope.nvim/blob/1e1bab730218eaf97fce743be3f56e51075928ac/README.md)
 
     # telescope-fzf-native.nvim
 

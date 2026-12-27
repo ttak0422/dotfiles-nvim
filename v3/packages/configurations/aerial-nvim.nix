@@ -26,7 +26,7 @@ with sources;
     Neovim 0.11 以降。動作する LSP 設定または Tree-sitter パーサー。nvim-web-devicons などの連携は任意。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/stevearc/aerial.nvim/blob/28fe6e822ae344544c379d60fcb13c9519a1f08a/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/stevearc/aerial.nvim/blob/ca2041d96baf18b5e7374a7ec4c1c292834aaade/README.md)
   '';
   config = luaConfig (
     # lua

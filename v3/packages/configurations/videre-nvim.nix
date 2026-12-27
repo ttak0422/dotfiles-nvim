@@ -29,7 +29,7 @@ with sources;
     最低 Neovim バージョンは README に未記載。YAML・TOML・XML の対応パーサーは任意の追加プラグインで、XML は実験的対応。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/Owen-Dechow/videre.nvim/blob/5e7b39bb17d7381b06bcaae589c2d53854ae5c93/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/Owen-Dechow/videre.nvim/blob/5be83fc44228c012b600779a4e2aea03bdcf2580/README.md)
   '';
   dependPlugins = [
     definitions.graph_view_yaml_parser

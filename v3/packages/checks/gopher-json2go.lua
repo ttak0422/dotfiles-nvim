@@ -49,7 +49,12 @@ expect_struct(original, "Person", { "Name string", '`json:"name"`', "Active bool
 config.json2go.type_name = nil
 
 vim.cmd("checkhealth gopher")
-local health = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+-- Neovim 0.13 schedules the report after :checkhealth returns.
+local report = vim.api.nvim_get_current_buf()
+assert(vim.wait(5000, function()
+  return vim.api.nvim_buf_line_count(report) > 1
+end, 20), "gopher health report timed out")
+local health = table.concat(vim.api.nvim_buf_get_lines(report, 0, -1, false), "\n")
 assert(not health:find("ERROR", 1, true), health)
 assert(health:find("json2go is found", 1, true), health)
 assert(health:find("`go` parser is installed", 1, true), health)

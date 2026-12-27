@@ -299,11 +299,11 @@
     "git-worktree-runner": {
       "flake": false,
       "locked": {
-        "lastModified": 1794942829,
-        "narHash": "sha256-u2UNjVFtOY2Lb8USOxoUqG1+C2Oe+qboeZRDEGhFj3E=",
+        "lastModified": 1797531491,
+        "narHash": "sha256-RFY3Im/FRdLLe/ERprqZZEiFhnZvbrpg9qT8xx5tzFI=",
         "owner": "coderabbitai",
         "repo": "git-worktree-runner",
-        "rev": "18c0b1b8ce3ff75726d7832bc8e59b6d21543596",
+        "rev": "326183aba787c33de5d1c1a56aa844e3c4be24ea",
         "type": "github"
       },
       "original": {
@@ -349,13 +349,13 @@
     "junit-console": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-oDZUcKdZv4e1f9GwbzOKdIcV47oc8ZzXzcXhwXNWYNU=",
+        "narHash": "sha256-6x2J3Hu59Rjd16zBt7//IPbeLUub8VyjO0ggicg+Ryk=",
         "type": "file",
-        "url": "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.10.2/junit-platform-console-standalone-1.10.2.jar"
+        "url": "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/6.1.3/junit-platform-console-standalone-6.1.3.jar"
       },
       "original": {
         "type": "file",
-        "url": "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.10.2/junit-platform-console-standalone-1.10.2.jar"
+        "url": "https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/6.1.3/junit-platform-console-standalone-6.1.3.jar"
       }
     },
     "naersk": {
@@ -387,11 +387,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796911154,
-        "narHash": "sha256-ux8kt1p5AjA9OFT4oFe++igpNt+45tNx1NR4XtCb9xc=",
+        "lastModified": 1798262507,
+        "narHash": "sha256-H88sIGUsGL5bsPxVA2hqW+9J/iC0C+q2s3AHJbwShMg=",
         "owner": "nix-community",
         "repo": "nix-vscode-extensions",
-        "rev": "b77704e6b5445e40ebf7c6a6e5f710981401c26c",
+        "rev": "14fb3b69a2d05dc4bfe8ba2ef394e9d5170ae62a",
         "type": "github"
       },
       "original": {
@@ -402,11 +402,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1797333387,
-        "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {
@@ -463,11 +463,11 @@
     },
     "nixpkgs-stable": {
       "locked": {
-        "lastModified": 1796759870,
-        "narHash": "sha256-VOpY2+ZkjM73wWLzA8h/wH6K6oCNd0xkPz/pTEQ4uPE=",
+        "lastModified": 1797992934,
+        "narHash": "sha256-87L3IbZXHiTMm++tTFFuX8MmiGxnsxYRj16TOZ4z6iw=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
+        "rev": "a70507a5bf7d2cf17e49402ec3da4471a4d2867d",
         "type": "github"
       },
       "original": {
@@ -627,11 +627,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1755841689,
-        "narHash": "sha256-KakvXZf0vjdqzyT+LsAKHEr4GLICGXPmxl1hZ3tI7Yg=",
+        "lastModified": 1797622351,
+        "narHash": "sha256-p1czTUh8CXiuG1VjwFUZRUAjS6E/YeWnpYc+EesARkY=",
         "owner": "ravitemer",
         "repo": "mcp-hub",
-        "rev": "9c7670a4c341ed3cf738a6242c0fde1cea40bccf",
+        "rev": "9d757d6c80942f27c7912e8e7cbf7f93e67c2b16",
         "type": "github"
       },
       "original": {
@@ -702,11 +702,11 @@
     },
     "v3-nixpkgs": {
       "locked": {
-        "lastModified": 1797333387,
-        "narHash": "sha256-9v7b6pvlx1WyNgmmyRbquy/NZUev21epOQBK3x6jFUM=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {

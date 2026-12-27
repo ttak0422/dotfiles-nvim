@@ -27,7 +27,7 @@ with sources;
     Neovim 0.10 以上。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/hat0uma/csvview.nvim/blob/f190de76d2eca0380ddcb2425cd582d740699b55/README.md)
+    [固定リビジョンの README](https://github.com/hat0uma/csvview.nvim/blob/f61cdcd2053f23df2620cc4f2c6b15bcd19725fa/README.md)
   '';
   plugin = sources.csvview-nvim;
   config = luaConfig (

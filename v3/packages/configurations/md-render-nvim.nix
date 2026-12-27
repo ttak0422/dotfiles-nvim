@@ -26,7 +26,7 @@ with sources;
     Neovim 0.12 以上。画像・動画には Kitty graphics protocol 対応端末が必要。FFmpeg、Mermaid CLI、PlantUML、各言語パーサーなどは機能別の任意依存で、導入だけでは全機能の利用は保証されない。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/delphinus/md-render.nvim/blob/4f6d73a276356bc23dbffa594d2a54dc978e98bb/README.md)
+    [固定リビジョンの README](https://github.com/delphinus/md-render.nvim/blob/c5227b4cfcedaafabc8f0efe0b5606d635d085e3/README.md)
   '';
   plugin = sources.md-render-nvim;
   lazy = true;

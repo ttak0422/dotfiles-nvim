@@ -25,7 +25,7 @@ with sources;
     Neovim 0.9.4 以上。mini.icons、nvim-web-devicons、Nerd Font はアイコン表示用の任意要件。
 
     ## 出典
-    [固定バージョンの README](https://github.com/folke/snacks.nvim/blob/e6fd58c82f2f3fcddd3fe81703d47d6d48fc7b9f/README.md)
+    [固定バージョンの README](https://github.com/folke/snacks.nvim/blob/e620d0144be6c3fba16026e94a98d4a56d56f1d1/README.md)
   '';
 
   plugin = sources.snacks-nvim;

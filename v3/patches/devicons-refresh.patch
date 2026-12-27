@@ -1,0 +1,17 @@
+--- a/lua/nvim-web-devicons.lua
++++ b/lua/nvim-web-devicons.lua
+@@ -54,5 +54,5 @@
+   icons_by_filename = theme.icons_by_filename
+-  icons_by_file_extension = theme.icons_by_file_extension
++  icons_by_file_extension = vim.tbl_extend("force", theme.icons_by_file_extension, global_opts.override_by_extension or {})
+   icons_by_operating_system = theme.icons_by_operating_system
+   icons_by_desktop_environment = theme.icons_by_desktop_environment
+   icons_by_window_manager = theme.icons_by_window_manager
+@@ -405,6 +405,7 @@
+     icons_by_filename = vim.tbl_extend("force", icons_by_filename, user_filename_icons)
+   end
+   if user_file_ext_icons then
++    global_opts.override_by_extension = user_file_ext_icons
+     icons_by_file_extension = vim.tbl_extend("force", icons_by_file_extension, user_file_ext_icons)
+   end
+   if user_operating_system_icons then

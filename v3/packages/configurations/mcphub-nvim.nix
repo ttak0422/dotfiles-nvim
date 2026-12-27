@@ -26,7 +26,7 @@ with sources;
     README に最低バージョンや追加の依存要件の記載はない。
 
     ## 出典
-    [固定バージョンの README](https://github.com/ravitemer/mcphub.nvim/blob/7cd5db330f41b7bae02b2d6202218a061c3ebc1f/README.md)
+    [固定バージョンの README](https://github.com/ravitemer/mcphub.nvim/blob/a0032cdaa93834b0fc95b01387bf7608ce905763/README.md)
   '';
 
   plugin = sources.mcphub-nvim;

@@ -33,7 +33,7 @@ with sources;
     Neovim 0.11.3 以上。各言語サーバーを別途導入し、必要なルートマーカーや実行パスを設定する。
 
     ## 出典
-    - [固定バージョンの README](https://github.com/neovim/nvim-lspconfig/blob/4d363f93c3581b9212a24f7a830d7590b3f050af/README.md)
+    - [固定バージョンの README](https://github.com/neovim/nvim-lspconfig/blob/f196f193519c804a86a0bf84d31663c3e80f6625/README.md)
     - [markdown-oxide の Neovim 設定](https://github.com/Feel-ix-343/markdown-oxide/blob/v0.25.12/README.md#neovim)
   '';
 

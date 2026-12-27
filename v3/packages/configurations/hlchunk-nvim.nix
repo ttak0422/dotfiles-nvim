@@ -26,7 +26,7 @@ with sources;
     Neovim 0.10.0 以降。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/shellRaining/hlchunk.nvim/blob/4ddc056e4ca45f1c7dc6aa21935df710b263b1aa/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/shellRaining/hlchunk.nvim/blob/bca38dd7ff5e3ad06a8de7a3e72e0570fb23bca3/README.md)
   '';
   dependPlugins = [ definitions.sorairo ];
   config = luaConfig (

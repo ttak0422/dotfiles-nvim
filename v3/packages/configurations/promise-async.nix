@@ -25,6 +25,6 @@
     Lua 5.1 以降。既定のイベントループは Luv で、互換インターフェースを実装した別ループも利用可能。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/kevinhwang91/promise-async/blob/119e8961014c9bfaf1487bf3c2a393d254f337e2/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/kevinhwang91/promise-async/blob/a1502a8d33b06cf27aa8d5b4abd4491fad7e2450/README.md)
   '';
 }

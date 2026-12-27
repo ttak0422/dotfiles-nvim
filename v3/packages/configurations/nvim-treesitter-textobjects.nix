@@ -25,7 +25,7 @@ with sources;
     README は最新安定版または nightly の Neovim を推奨する。Tree-sitter の構文解析を使用する。最低バージョン番号は README に未記載。
 
     ## 出典
-    [固定バージョンの README](https://github.com/nvim-treesitter/nvim-treesitter-textobjects/blob/5c7b0263797dfd1bd6202f2b219f3b53a80b2187/README.md)
+    [固定バージョンの README](https://github.com/nvim-treesitter/nvim-treesitter-textobjects/blob/34c0fd669f59b4e4f3d5d0e35989007cce9d7a4c/README.md)
   '';
 
   plugin = sources.nvim-treesitter-textobjects;

@@ -282,8 +282,16 @@
         end
       end
       assert(load_calls == 2 and #vim.api.nvim_list_tabpages() == #original_tabs + 2)
-      -- Removal after opening the real picker must be refused before upstream load.
       vim.api.nvim_set_current_tabpage(anchor_tab)
+      -- Let GitSigns finish reading the fixture and close its buffer before
+      -- deleting the checkout, so a pending Git job never loses its cwd.
+      local removed_buf = vim.fn.bufnr(b .. "/second.txt")
+      assert(removed_buf > 0)
+      assert(vim.wait(5000, function()
+        return require("gitsigns").get_hunks(removed_buf) ~= nil
+      end, 10), "GitSigns did not finish reading the worktree")
+      vim.api.nvim_buf_delete(removed_buf, {})
+      -- Removal after opening the real picker must be refused before upstream load.
       before = snapshot()
       prompt = choose(b)
       run({ "git", "worktree", "remove", "--force", b }, repo)

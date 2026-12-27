@@ -25,7 +25,7 @@ with sources;
     Neovim 0.10 以上。mini.icons または nvim-web-devicons は任意のアイコン用。
 
     ## 出典
-    [固定バージョンの README](https://github.com/stevearc/oil.nvim/blob/d3733d933833a0e59b813ecec99341527adf0c28/README.md)
+    [固定バージョンの README](https://github.com/stevearc/oil.nvim/blob/4111fbea7a68b1f64527f3e531f78be895b286ee/README.md)
   '';
 
   plugin = sources.oil-nvim;

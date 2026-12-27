@@ -25,7 +25,7 @@ with sources;
     Neovim 0.9 以上、nvim-treesitter、dap_repl パーサーと対象言語のパーサーが必要。nvim-dap の REPL を対象とする。
 
     ## 出典
-    [固定バージョンの README](https://github.com/LiadOz/nvim-dap-repl-highlights/blob/f31deba47fe3ee6ff8d2f13d9dbd06b2d1ae06b5/README.md)
+    [固定バージョンの README](https://github.com/LiadOz/nvim-dap-repl-highlights/blob/393f31b403f276ff7cae2a6a1d6e5a61520197d2/README.md)
   '';
 
   plugin = sources.nvim-dap-repl-highlights;

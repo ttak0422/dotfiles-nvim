@@ -53,7 +53,7 @@ in
     `<C-j>`で確定します。診断は`:echo goda#log()`、詳細は`:help goda_skk`で確認できます。
     READMEは設定変更後の再ビルドと、`go test ./...`によるテストを案内しています。
 
-    サーバーは`127.0.0.1:1178`、EUC-JPを使用します。正常なサーバーの候補と同梱辞書は混ぜません。
+    サーバーは`127.0.0.1:1178`、UTF-8を使用します。正常なサーバーの候補と同梱辞書は混ぜません。
     応答待ちは上流の既定値1秒、接続失敗後の再試行間隔は5秒です。最初の選択で未検出だった
     サーバーを後から起動した場合はNeovimを再起動してください。`GODA_SKK_SERVER=off`で
     検出せず同梱辞書に固定できます。サーバーの起動・管理はこの設定では行いません。
@@ -70,7 +70,7 @@ in
     または`+job +channel +popupwin`付きVim 9.1以上です。
 
     ## 出典
-    [goda-skk.vim README（v0.12.0の固定revision）](https://github.com/Shougo/goda-skk.vim/blob/110511bfd50e4718cb3b4f7f7a2a8e2bc89f6f7a/README.md)
+    [goda-skk.vim README（v0.37.1の固定revision）](https://github.com/Shougo/goda-skk.vim/blob/578ecdba5e2966de4227e928578a654a76ad9112/README.md)
   '';
   tests.skk-input =
     {

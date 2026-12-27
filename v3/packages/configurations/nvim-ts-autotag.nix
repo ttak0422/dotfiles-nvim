@@ -26,7 +26,7 @@ with sources;
     Neovim 0.9.5 以降と対象 filetype の Tree-sitter パーサー。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/windwp/nvim-ts-autotag/blob/d7220b55e16ed3c04e88086256def5d282429493/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/windwp/nvim-ts-autotag/blob/1d0a655cbb22cfd01d489bf95e990b40d075b477/README.md)
   '';
   dependPlugins = [
     definitions.nvim-treesitter

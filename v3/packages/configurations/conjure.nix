@@ -26,7 +26,7 @@ with sources;
     Neovim。使用する言語に応じて nREPL・stdio REPL などの実行環境が必要。最低バージョンは README に未記載。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/Olical/conjure/blob/b23c76a8c874fe7ac5ad95255efc66173b049088/README.adoc)
+    - [上流 README（固定リビジョン）](https://github.com/Olical/conjure/blob/f01c94468247439b6b1067560a9a3e19e96e06d5/README.adoc)
   '';
   preConfig = luaConfig (
     # lua

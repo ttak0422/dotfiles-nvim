@@ -25,7 +25,7 @@ with sources;
     Neovim など VS Code 以外では RustOwl 本体の事前インストールが必要。README の Neovim 導入例は `cargo install rustowl`。最低 Neovim バージョンは未記載。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/cordx56/rustowl/blob/61a893c0e1b8c25389b17593bcfedcfecc5d44fc/README.md)
+    [固定リビジョンの README](https://github.com/cordx56/rustowl/blob/fb7f484b92eb39cc30588420472f57a37c37fe6d/README.md)
   '';
   plugin = sources.rustowl.overrideAttrs {
     # WIP: use `cargo binstall rustowl`

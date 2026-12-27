@@ -55,7 +55,7 @@ in
     Neovim 0.10 以上と flakes 有効の Nix。対応環境は x86_64 / aarch64 Linux と Apple Silicon macOS。管理接続には protocol version 2 が必要。
 
     ## 出典
-    [固定バージョンの README](https://github.com/ttak0422/pterm/blob/f05c4a20abacc3046c7168f5aa210504d1f4dd69/README.md)
+    [固定バージョンの README](https://github.com/ttak0422/pterm/blob/b61b17d02365954e40281391a8304f449255b123/README.md)
   '';
 
   lazy = true;
