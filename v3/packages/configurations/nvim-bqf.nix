@@ -26,7 +26,7 @@ with sources;
     Neovim 0.6.1 以降。fzf 0.42.0 以降と nvim-treesitter は任意。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/kevinhwang91/nvim-bqf/blob/c282a62bec6c0621a1ef5132aa3f4c9fc4dcc2c7/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/kevinhwang91/nvim-bqf/blob/fe83fafb9ed0d2144285aa2586a2674ec340aef9/README.md)
   '';
   config = luaConfig (
     # lua
