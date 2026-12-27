@@ -231,6 +231,24 @@
                   neovim = v3Editors.${environment};
                 })
               ) {} v3Configurations
+              // {
+                nagi-markdown-preview = (import ./v3/packages/plugin-check.nix {
+                  name = "nagi-markdown-preview";
+                  ui = true;
+                  preInit = ''
+                    vim.opt.runtimepath:append("${inputs.v3-nagi}/src/Nagi/Runtime")
+                    require("nagi.bootstrap")(nil, {
+                      markdown_auto = true,
+                      markdown_heading_scale = { h1 = 1, h2 = 1, h3 = 1, h4 = 1, h5 = 1, h6 = 1 },
+                    })
+                  '';
+                  script = builtins.readFile ./v3/packages/checks/nagi-markdown-preview.lua;
+                }) {
+                  pkgs = v3Pkgs;
+                  bundle = v3Bundles.nagi;
+                  neovim = v3Editors.nagi;
+                };
+              }
             ));
           devShells.default = pkgs.mkShell {
             packages = [ pkgs.npins ];

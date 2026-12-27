@@ -7,6 +7,16 @@ highlighting inside language-labelled fences. It adds no plugin.
 
 ## Behavior and trade-offs
 
+- In prose with no possible fence, v3 turns off automatic highlighting after
+  filetype setup. Heading navigation can still use the block parser. An edit
+  checks only the changed lines. A run of three backticks or tildes anywhere
+  starts highlighting on the next event-loop turn, including after a paste or
+  reload. The parser determines whether the run is an actual fence. Once
+  started, the highlighter stays active until the next filetype setup.
+  Nagi manages its own preview highlighter and keeps the host available for
+  switching back with `:NagiMarkdown`.
+- In Markdown buffers Match-up waits briefly for typing or movement to pause
+  before highlighting matching delimiters. Its `%` motion remains immediate.
 - Backtick/tilde fences, nested list/blockquote fences, language aliases and
   nested languages use the installed parsers and their stock queries. This also
   preserves a Markdown document embedded inside a `markdown` fence.
@@ -31,8 +41,8 @@ before native ftplugins create a cached parser. Filetype changes invalidate
 cached injections without replacing the native parser or modifying private
 parser/highlighter fields.
 
-This is **not** a parser-free or viewport-only implementation. The entire
-Markdown block tree is still maintained. The preserved non-Markdown HTML rule
+On demand, Neovim still builds the entire Markdown block tree.
+The preserved non-Markdown HTML rule
 has `injection.combined`, which makes Neovim scan the whole document for injection
 matches even when the predicate excludes that rule in a Markdown host. Very
 large uninterrupted paragraphs can therefore still be slow. The copied block
@@ -45,6 +55,7 @@ Run on the supported v3 host:
 
 ```sh
 nix build .#checks.aarch64-darwin.markdown-fences --no-link --print-build-logs
+nix build .#checks.aarch64-darwin.nagi-markdown-preview --no-link --print-build-logs
 ```
 
 The check uses the actual configured v3 editor with an attached UI and isolated
@@ -53,7 +64,9 @@ writable state. It covers real captures for Lua, Vimscript, Bash and Python;
 closers, indentation, lists, quotes and repeated fences; unclosed fences;
 language/boundary edits; literal BOMs; nested Markdown/Lua fences; both Vimwiki/Markdown opening
 orders; filetype transitions; native heading navigation; UFO/indent policy;
-ordinary Lua; and Vimwiki image discovery/string-parser behavior.
+ordinary Lua; and Vimwiki image discovery/string-parser behavior. It also
+checks prose, activation while typing or pasting into a hidden buffer, file
+reloads, pending buffer deletion, deferred Match-up highlighting and `%`.
 
 ## Observational performance comparison
 

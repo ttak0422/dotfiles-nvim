@@ -252,6 +252,11 @@ in
       vim.opt_local.listchars = "tab:> "
       vim.opt_local.virtualedit = "all"
       vim.opt_local.number = false
+      -- Match-up otherwise forces a synchronous tree parse on every keystroke.
+      if vim.b.matchup_matchparen_deferred == nil then
+        vim.b.matchup_matchparen_deferred = 1
+        vim.b.undo_ftplugin = (vim.b.undo_ftplugin or "") .. "|unlet! b:matchup_matchparen_deferred"
+      end
       vim.keymap.set({ "n", "i" }, "<D-v>", "<Plug>(mdpaste)", { buffer = true })
 
       if vim.fn.expand("%:e") == "ipynb" then

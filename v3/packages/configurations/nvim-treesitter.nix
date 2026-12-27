@@ -107,22 +107,28 @@ with sources;
       code = # lua
         ''
           require("nvim-treesitter").setup({ install_dir = args.install_dir })
+          local highlight_fences = assert(loadfile("${../support/markdown-fences/highlight.lua}"))(args.highlights)
           vim.opt.foldmethod = "expr"
           vim.opt.foldexpr = "&filetype ==# 'markdown' ? 0 : v:lua.vim.treesitter.foldexpr()"
           vim.api.nvim_create_autocmd("FileType", {
-            callback = function()
-              pcall(vim.treesitter.start)
-              if vim.bo.filetype == "markdown" then
-                if vim.bo.indentexpr == "v:lua.require'nvim-treesitter'.indentexpr()" then
-                  vim.bo.indentexpr = ""
+            callback = function(event)
+              local bo = vim.bo[event.buf]
+              if bo.filetype == "markdown" then
+                highlight_fences(event.buf)
+                if bo.indentexpr == "v:lua.require'nvim-treesitter'.indentexpr()" then
+                  bo.indentexpr = ""
                 end
-              elseif vim.bo.indentexpr == "" then
-                vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+              else
+                pcall(vim.treesitter.start, event.buf)
+                if bo.indentexpr == "" then
+                  bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+                end
               end
             end,
           })
         '';
       args.install_dir = toString parserDrv;
+      args.highlights = builtins.readFile ../support/markdown-fences/highlights.scm;
     }
   );
   tests.markdown-fences = luaCheck {

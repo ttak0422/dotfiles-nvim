@@ -88,15 +88,24 @@ with sources;
             })
           end,
         })
-        local function is_track_reference(buf, diagnostic)
+        local function is_track_reference(buf, cache, diagnostic)
           if not vim.startswith(diagnostic.message, "Unresolved Reference") then
             return false
           end
           local start, finish = diagnostic.range.start, diagnostic.range["end"]
-          local line = vim.api.nvim_buf_get_lines(buf, start.line, start.line + 1, false)[1]
-          if not line or start.line ~= finish.line then return false end
+          if start.line ~= finish.line then return false end
+          -- Oxide groups references by line. Keep only the current row for
+          -- this notification, so edits and other buffers cannot reuse it.
+          if cache.row ~= start.line then
+            cache.row = start.line
+            cache.text = vim.api.nvim_buf_get_lines(buf, start.line, start.line + 1, false)[1]
+          end
+          local line = cache.text
+          if not line then return false end
           -- Oxide 0.25.12 counts Unicode characters, even for non-BMP text.
-          local ref = vim.fn.strcharpart(line, start.character, finish.character - start.character)
+          local first = vim.str_byteindex(line, "utf-32", start.character, false)
+          local last = vim.str_byteindex(line, "utf-32", finish.character, false)
+          local ref = line:sub(first + 1, last)
           if vim.startswith(ref, "[[") then
             -- Track needs a note key. Oxide still owns local [[#anchors]].
             return not ref:match("^%[%[%s*#")
@@ -111,9 +120,10 @@ with sources;
           if not err and result and result.diagnostics and #result.diagnostics > 0 and package.loaded.track then
             local buf = vim.fn.bufnr(vim.uri_to_fname(result.uri))
             if buf > 0 and vim.api.nvim_buf_is_loaded(buf) and require("track.util").vault_of(buf) then
+              local cache = {}
               result = vim.tbl_extend("force", {}, result, {
                 diagnostics = vim.tbl_filter(function(diagnostic)
-                  return not is_track_reference(buf, diagnostic)
+                  return not is_track_reference(buf, cache, diagnostic)
                 end, result.diagnostics),
               })
             end

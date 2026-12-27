@@ -195,5 +195,33 @@ assert(vim.wait(10000, function()
   end)
 end, 50), "Track must still report genuinely unresolved links")
 
+-- Exercise a dense line without depending on the server's notification timing.
+local key = "textDocument/publishDiagnostics"
+local original, get_lines = vim.lsp.handlers[key], vim.api.nvim_buf_get_lines
+local delivered, reads = nil, 0
+vim.lsp.handlers[key] = function(_, result) delivered = result.diagnostics end
+vim.api.nvim_buf_get_lines = function(buffer, ...)
+  if buffer == page_buf then reads = reads + 1 end
+  return get_lines(buffer, ...)
+end
+local function unresolved(from, to, last_line)
+  return {
+    message = "Unresolved Reference",
+    range = { start = { line = 0, character = from }, ["end"] = { line = last_line or 0, character = to } },
+  }
+end
+local multiline = unresolved(0, 2, 1)
+local batch = {
+  uri = vim.uri_from_bufnr(page_buf),
+  diagnostics = { unresolved(2, 10), unresolved(11, 19), multiline },
+}
+config.handlers[key](nil, batch, { client_id = client.id, bufnr = page_buf })
+assert(reads == 1 and #delivered == 1 and delivered[1] == multiline, vim.inspect(delivered))
+assert(#batch.diagnostics == 3, "filtering mutated the incoming diagnostics")
+vim.api.nvim_buf_set_lines(page_buf, 0, 1, false, { "📝 [[#見出し]] [[タイトル]]" })
+config.handlers[key](nil, batch, { client_id = client.id, bufnr = page_buf })
+vim.lsp.handlers[key], vim.api.nvim_buf_get_lines = original, get_lines
+assert(reads == 2 and #delivered == 2 and delivered[1] == batch.diagnostics[1], "reused a stale line")
+
 client:stop(true)
 assert(vim.v.errmsg == "", vim.v.errmsg)
