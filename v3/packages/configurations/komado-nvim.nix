@@ -917,7 +917,10 @@ in
         assert(api.nvim_get_current_win() == (direct and qf or right), "Keep the opener's focus behavior")
         check_widths()
         if direct then vim.cmd.cclose() else toggle() end
-        assert(quickfix() == 0 and api.nvim_get_current_win() == right, "Close quickfix in the original editor")
+        assert(quickfix() == 0 and api.nvim_get_current_win() == right, vim.inspect({
+          message = "Close quickfix in the original editor",
+          direct = direct, quickfix = quickfix(), expected = right, current = api.nvim_get_current_win(),
+        }))
         check_widths()
       end
     '';

@@ -10,11 +10,15 @@ end
 local current = { threads = { thread("FixtureOne", "codex") } }
 current.threads[1].actual_model = "fixture-small"
 current.threads[1].effort = "high"
-status.snapshot = function() return current end
+local reads = 0
+status.snapshot = function()
+  reads = reads + 1
+  return vim.deepcopy(current)
+end
 status.subscribe = function(update)
   assert(not callback, "duplicate sidebar subscription")
-  callback = update
-  update(current)
+  callback = function(snapshot) update(vim.deepcopy(snapshot)) end
+  callback(current)
   return function() callback = nil end
 end
 local rows = status.rows
@@ -43,6 +47,7 @@ local function find(label)
   end
 end
 assert(vim.wait(1000, function() return callback and find("FixtureOne") end))
+local initial_reads = reads
 assert(not komado.get_state("right"))
 vim.cmd("KomadoMimori")
 assert(api.nvim_get_current_win() == sidebar().winid and vim.trim(api.nvim_get_current_line()) == "Agent Status")
@@ -97,6 +102,9 @@ for i = 2, 12 do
   table.insert(current.threads, thread(("Job%02d"):format(i), "codex"))
 end
 current.threads[2].ref.id = current.threads[1].ref.id -- same ID in two different profiles
+local archived = thread("Historical", "codex")
+archived.archived = true
+table.insert(current.threads, 1, archived)
 callback(current)
 local function check_limit(n)
   assert(vim.wait(1000, function()
@@ -104,6 +112,8 @@ local function check_limit(n)
   end), "expected " .. n .. " sessions and an overflow row")
 end
 check_limit(10)
+assert(not find("Historical"))
+table.remove(current.threads, 1)
 local previous = vim.g.mimori
 local function set_limit(limit)
   api.nvim_set_current_win(sidebar().winid)
@@ -114,6 +124,7 @@ set_limit(3)
 check_limit(3)
 activate("Job03")
 assert(vim.deep_equal(selected, current.threads[3].ref))
+assert(reads == initial_reads, "refresh and resize should reuse the subscription's snapshot")
 activate("+9 more")
 assert(selected == nil, "overflow opens the full list")
 

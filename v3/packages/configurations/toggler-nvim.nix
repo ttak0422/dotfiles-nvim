@@ -4,6 +4,7 @@
   sources,
   definitions,
   luaConfig,
+  luaCheck,
   inputs',
 }:
 with sources;
@@ -58,24 +59,17 @@ with sources;
         return false
       end
 
-      local quickfix_open = false
+      -- The list is global, but its window belongs to a tab. A location
+      -- list also has filetype qf and must not count as that window.
+      local function quickfix_open()
+        return vim.fn.getqflist({ winid = 0 }).winid ~= 0
+      end
       toggler.register("qf", {
-        open = with_keep_window(function()
-          if not quickfix_open then
-            vim.cmd.copen()
-            quickfix_open = true
-          end
-        end),
+        open = with_keep_window(function() vim.cmd.copen() end),
         close = function()
-          if quickfix_open then
-            vim.cmd.cclose()
-            quickfix_open = false
-          end
+          if quickfix_open() then vim.cmd.cclose() end
         end,
-        is_open = function()
-          quickfix_open = filetype_exists("qf")
-          return quickfix_open
-        end,
+        is_open = quickfix_open,
       })
 
       do
@@ -235,4 +229,8 @@ with sources;
       end
     ''
   );
+  tests.toggler-quickfix = luaCheck {
+    name = "toggler-quickfix";
+    script = builtins.readFile ../checks/toggler-quickfix.lua;
+  };
 }

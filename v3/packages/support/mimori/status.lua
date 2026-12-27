@@ -7,7 +7,7 @@ local event = "DotfilesMimoriRows"
 local heading = "Agent Status"
 local detail_ns = api.nvim_create_namespace("DotfilesMimoriDetails")
 local group = api.nvim_create_augroup("DotfilesMimoriStatus", { clear = true })
-local unsubscribe, scheduled, closing
+local unsubscribe, latest, scheduled, closing
 
 local function visible()
   local s = komado.get_state("left")
@@ -119,6 +119,13 @@ api.nvim_create_autocmd("User", {
 
 local function release()
   if unsubscribe then unsubscribe(); unsubscribe = nil end
+  latest = nil
+end
+
+local function update(snapshot)
+  -- Mimori already makes a private copy for each subscriber.
+  latest = snapshot
+  redraw()
 end
 
 -- A tab switch detaches and reattaches each panel without open/close
@@ -130,7 +137,7 @@ local function sync()
     scheduled = false
     if closing then return end
     if not visible() then release(); return end
-    if not unsubscribe then unsubscribe = status.subscribe(redraw) else redraw() end
+    if not unsubscribe then unsubscribe = status.subscribe(update) else redraw() end
   end)
 end
 api.nvim_create_autocmd("User", {
@@ -165,10 +172,9 @@ local function status_limit()
   return 10
 end
 
-local rows = require("komado.utils").mapped_list(function()
-  local panel = komado.get_state("left")
-  local snapshot, limit = status.snapshot(), status_limit()
-  local threads, shown, dismissed = {}, {}, false
+local function filter_hidden(snapshot)
+  if not next(hidden) then return snapshot end
+  local threads, dismissed = {}, false
   for _, t in ipairs(snapshot.threads) do
     local key = status.key(t.ref)
     if hidden[key] and not vim.deep_equal(hidden[key], activity(t)) then hidden[key] = nil end
@@ -176,13 +182,27 @@ local rows = require("komado.utils").mapped_list(function()
       dismissed = true
     elseif not t.archived then
       table.insert(threads, t)
-      if #threads <= limit then shown[key] = t end
     end
   end
-  if dismissed and #threads == 0 and not next(snapshot.errors or {}) and not next(snapshot.warnings or {}) then
+  return { threads = threads, errors = snapshot.errors, warnings = snapshot.warnings }, dismissed
+end
+
+local rows = require("komado.utils").mapped_list(function()
+  local panel = komado.get_state("left")
+  local limit = status_limit()
+  -- The initial render may run before the panel has subscribed.
+  local view, dismissed = filter_hidden(latest or status.snapshot())
+  if dismissed and #view.threads == 0 and not next(view.errors or {}) and not next(view.warnings or {}) then
     return { { text = "No visible sessions", hl = "MimoriMuted" } }
   end
-  local view = { threads = threads, errors = snapshot.errors, warnings = snapshot.warnings }
+  local shown, count = {}, 0
+  for _, t in ipairs(view.threads) do
+    if not t.archived then
+      shown[status.key(t.ref)] = t
+      count = count + 1
+      if count == limit then break end
+    end
+  end
   local items = status.rows(view, { width = panel._content_width, limit = limit, show_status = false })
   for _, item in ipairs(items) do
     if item.ref then

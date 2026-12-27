@@ -1048,9 +1048,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "c282a62bec6c0621a1ef5132aa3f4c9fc4dcc2c7",
-      "url": "https://github.com/kevinhwang91/nvim-bqf/archive/c282a62bec6c0621a1ef5132aa3f4c9fc4dcc2c7.tar.gz",
-      "hash": "sha256-jm6xyNel7rmyQHijP9JBBk1ZiUY7+CvCEZVO4W5R21c="
+      "revision": "fe83fafb9ed0d2144285aa2586a2674ec340aef9",
+      "url": "https://github.com/kevinhwang91/nvim-bqf/archive/fe83fafb9ed0d2144285aa2586a2674ec340aef9.tar.gz",
+      "hash": "sha256-xbMBjHruQshoZg1o+vmJfzGlRuLNzqpVDZJ36gD6BvU="
     },
     "nvim-cmp": {
       "type": "Git",
