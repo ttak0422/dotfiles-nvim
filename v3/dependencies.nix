@@ -96,12 +96,4 @@ in
         };
       })
   );
-
-  # Nagi targets .NET 11. The pinned FsAutoComplete targets .NET 10.
-  dotnet-sdk-combined =
-    with prev.dotnetCorePackages;
-    combinePackages [
-      sdk_11_0
-      sdk_10_0
-    ];
 }

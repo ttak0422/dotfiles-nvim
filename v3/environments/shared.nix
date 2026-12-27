@@ -7,6 +7,7 @@
   afterCoreConfig ? "",
 }:
 let
+  dotnetSdk = pkgs.dotnetCorePackages.sdk_11_0;
   luaCheck = import ../packages/plugin-check.nix;
   packages = import ../packages { inherit pkgs inputs' environment profile; };
 in
@@ -15,7 +16,7 @@ with packages;
   startupConfig = ''
     -- The SlackBuf backend reads this policy from its process environment.
     vim.env.SLACKBUF_AUTH_MODE = "${slackbufAuthMode}"
-    vim.env.DOTNET_ROOT = "${pkgs.dotnet-sdk-combined}/share/dotnet"
+    vim.env.DOTNET_ROOT = "${dotnetSdk}/share/dotnet"
     vim.o.termguicolors = true
     -- Fyler clears netrw's group even when netrw is disabled before startup.
     vim.api.nvim_create_augroup("FileExplorer", { clear = false })
@@ -77,7 +78,7 @@ with packages;
   extraPackages = with pkgs; [
     jq
     git
-    dotnet-sdk-combined
+    dotnetSdk
   ]
   ++ configurations.extraPackages;
   plugins = configurations.plugins ++ [

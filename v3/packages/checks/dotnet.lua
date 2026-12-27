@@ -23,6 +23,9 @@ local function dotnet(...)
   return r.stdout
 end
 
+local sdks = vim.split(dotnet("--list-sdks"), "\n", { trimempty = true })
+assert(#sdks == 1 and vim.startswith(sdks[1], "11."), "expected the shared .NET 11 SDK: " .. vim.inspect(sdks))
+
 -- Both templates restore from SDK packs, including the bundled FSharp.Core.
 fn.writefile({ "<configuration><packageSources><clear /></packageSources></configuration>" }, root .. "/NuGet.Config")
 -- A legacy solution above our .slnx must not capture C# or F#.
