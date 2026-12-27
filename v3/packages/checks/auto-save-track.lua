@@ -1,8 +1,9 @@
 local api = vim.api
 local vault = vim.fn.tempname() .. "/Track Vault"
 vim.fn.mkdir(vault, "p")
+vim.env.TRACK_VAULT = vault
 local function track(...)
-  local result = vim.system({ "track", ... }, { text = true, env = { TRACK_VAULT = vault } }):wait()
+  local result = vim.system({ "track", ... }, { text = true }):wait()
   assert(result.code == 0, result.stderr)
   return vim.json.decode(result.stdout)
 end
@@ -11,6 +12,7 @@ track("init")
 local path = track("new", "--kind", "page", "--title", "Concurrent edits", "--body", "one\ntwo\nthree").path
 local buf = assert(require("track.editor_view").open(path))
 assert(vim.bo[buf].filetype == "markdown")
+assert(vim.uv.fs_realpath(vim.env.TRACK_VAULT) == vim.uv.fs_realpath(vault), "Track setup changed the selected vault")
 local function edit(line, value)
   api.nvim_buf_set_lines(buf, line - 1, line, true, { value })
   api.nvim_exec_autocmds("TextChanged", { buffer = buf, group = "AutoSave" })
