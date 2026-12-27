@@ -8,7 +8,12 @@
 }:
 with sources;
 {
-  plugin = sources.Ionide-vim;
+  plugin = sources.Ionide-vim.overrideAttrs (old: {
+    # Keep project notifications quiet and route project lists, reloads and
+    # configuration notifications to the server for the active solution.
+    patches = (old.patches or [ ]) ++ [ ../../patches/ionide-workspace.patch ];
+  });
+  dependPlugins = [ definitions.cmp-nvim-lsp ];
   doc = ''
     # Ionide-Vim
 
@@ -20,7 +25,7 @@ with sources;
     - F# Interactive への式・バッファ送信。
 
     ## 使い方
-    `*.fs`・`*.fsi`・`*.fsx` を開いて利用する。`:FSharpShowLoadedProjects` で読み込み済みプロジェクトを確認し、`:FsiShow`・`:FsiEvalBuffer` で FSI を操作する。
+    `*.fs`・`*.fsi`・`*.fsx` を開いて利用する。`:FSharpShowLoadedProjects` で現在のソリューションのプロジェクトを確認し、`:FSharpReloadWorkspace` で再読み込みする。`:FsiShow`・`:FsiEvalBuffer` で FSI を操作する。
 
     ## 要件
     Neovim または Vim 8 以降、.NET Core SDK、FsAutoComplete。組み込み LSP は Neovim 0.11.3 以降が必要で、Vim / 旧 Neovim では LanguageClient-neovim を使用する。
@@ -31,19 +36,33 @@ with sources;
   preConfig = luaConfig (
     # lua
     ''
+      vim.g["fsharp#lsp_auto_setup"] = 0
       vim.g["fsharp#lsp_recommended_colorscheme"] = 0
       vim.g["fsharp#lsp_codelens"] = 0
+      -- Ionide's default ftplugin installs global mappings, even in other languages.
+      vim.g["fsharp#fsi_keymap"] = "none"
     ''
   );
   config = luaConfig (
     # lua
     ''
-      vim.lsp.config("ionide", {})
+      vim.lsp.config("ionide", {
+        capabilities = require("cmp_nvim_lsp").default_capabilities(),
+        root_dir = dofile("${../support/dotnet-root.lua}")(vim.lsp.config.ionide.root_dir),
+        -- The upstream attach hook still uses the deprecated one-shot refresh.
+        on_attach = function(_, buf)
+          vim.lsp.codelens.enable(true, { bufnr = buf })
+        end,
+      })
       vim.lsp.enable("ionide")
+      vim.api.nvim_create_autocmd("TermOpen", {
+        pattern = "term://*dotnet fsi*",
+        callback = function(event)
+          vim.keymap.set("t", "<M-@>", [[<C-\><C-n><Cmd>call fsharp#toggleFsi()<CR>]],
+            { buffer = event.buf, silent = true, desc = "Toggle F# Interactive" })
+        end,
+      })
     ''
   );
-  extraPackages = with pkgs; [
-    dotnet-sdk_9
-    fsautocomplete
-  ];
+  extraPackages = [ pkgs.fsautocomplete ];
 }

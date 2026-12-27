@@ -1,0 +1,89 @@
+diff --git a/autoload/fsharp.vim b/autoload/fsharp.vim
+--- a/autoload/fsharp.vim
++++ b/autoload/fsharp.vim
+@@ -411,7 +411,6 @@
+ function! fsharp#initialize()
+-    echom '[FSAC] Initialized'
+     if g:fsharp#backend == 'languageclient-neovim'
+         call LanguageClient_registerHandlers(s:handlers)
+-    endif
+-    call fsharp#updateServerConfig()
++        call fsharp#updateServerConfig()
++    endif
+     call s:registerAutocmds()
+@@ -455,2 +454,5 @@
+ function! fsharp#getLoadedProjects()
++    if g:fsharp#backend == 'nvim'
++        return luaeval('require("ionide.config").loaded_projects()')
++    endif
+     return copy(s:workspace)
+@@ -461,6 +463,4 @@
+     if content.Kind == 'projectLoading'
+-        echom "[FSAC] Loading" content.Data.Project
+         let s:workspace = uniq(sort(add(s:workspace, content.Data.Project)))
+     elseif content.Kind == 'workspaceLoad' && content.Data.Status == 'finished'
+-        echom printf("[FSAC] Workspace loaded (%d project(s))", len(s:workspace))
+         call fsharp#updateServerConfig()
+@@ -483,3 +483,3 @@
+ function! fsharp#showLoadedProjects()
+-    for proj in s:workspace
++    for proj in fsharp#getLoadedProjects()
+         echo "-" proj
+@@ -489,4 +489,5 @@
+ function! fsharp#reloadProjects()
+-    if len(s:workspace) > 0
+-        call s:workspaceLoad(s:workspace, v:null)
++    let projects = fsharp#getLoadedProjects()
++    if !empty(projects)
++        call s:workspaceLoad(projects, v:null)
+     else
+diff --git a/lua/ionide/config.lua b/lua/ionide/config.lua
+--- a/lua/ionide/config.lua
++++ b/lua/ionide/config.lua
+@@ -1,3 +1,32 @@
+ local M = {}
+-
++
++-- Each server owns its projects, including references outside the solution.
++-- A workspace notification can arrive while another solution is active.
++local projects = setmetatable({}, { __mode = "k" })
++
++function M.loaded_projects()
++  local client = vim.lsp.get_clients({ bufnr = 0, name = "ionide" })[1]
++  local paths = vim.tbl_keys(projects[client] or {})
++  table.sort(paths)
++  return paths
++end
++
++local function configure(client)
++  client:notify("workspace/didChangeConfiguration", {
++    settings = { FSharp = vim.fn["fsharp#getServerConfig"]() },
++  })
++end
++
++local function workspace(_, params, ctx)
++  local client = vim.lsp.get_client_by_id(ctx.client_id)
++  if not client or not params or not params.content then return end
++  local msg = vim.json.decode(params.content)
++  if msg.Kind == "projectLoading" then
++    projects[client] = projects[client] or {}
++    projects[client][msg.Data.Project] = true
++  elseif msg.Kind == "workspaceLoad" and msg.Data.Status == "finished" then
++    configure(client)
++  end
++end
++
+ local function create_handlers()
+@@ -14,3 +43,4 @@
+   end
+-
++
++  result["fsharp/notifyWorkspace"] = workspace
+   return result
+@@ -80,4 +110,5 @@
+     },
+-    on_init = with_workspace_did_change_configuration(function()
++    on_init = with_workspace_did_change_configuration(function(client)
+       vim.fn["fsharp#initialize"]()
++      configure(client)
+     end),

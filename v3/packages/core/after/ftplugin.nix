@@ -31,12 +31,19 @@ in
     '';
   "after/ftplugin/fsharp.lua" = # lua
     ''
-      vim.api.nvim_create_autocmd({ "BufEnter", "InsertLeave" }, {
-        buffer = 0,
-        callback = function()
-          vim.lsp.codelens.enable(true, { bufnr = 0 })
-        end,
-      })
+      local function map(mode, lhs, rhs, desc)
+        vim.keymap.set(mode, lhs, rhs, { buffer = true, silent = true, desc = desc })
+      end
+      map("n", "<M-CR>", "<Cmd>call fsharp#sendLineToFsi()<CR>", "Send line to F# Interactive")
+      map("x", "<M-CR>", ":call fsharp#sendSelectionToFsi()<CR><Esc>", "Send selection to F# Interactive")
+      map("n", "<M-@>", "<Cmd>FsiShow<CR>", "Toggle F# Interactive")
+      -- Whitespace before a command separator is part of the key in :unmap.
+      vim.b.undo_ftplugin = table.concat({
+        vim.b.undo_ftplugin or "",
+        "nunmap <buffer> <M-CR>",
+        "xunmap <buffer> <M-CR>",
+        "nunmap <buffer> <M-@>",
+      }, "|")
     '';
   "after/ftplugin/gitcommit.lua" = # lua
     ''
