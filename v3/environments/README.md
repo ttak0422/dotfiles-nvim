@@ -43,7 +43,7 @@ check output names have a `neovide-` prefix to avoid collisions.
 
 ## C# and F#
 
-All five profiles include the .NET 11 and 10 SDKs. Open a `.cs` file in a
+All five profiles use the .NET 11 SDK from `shared.nix`. Open a `.cs` file in a
 `.csproj`, `.sln` or `.slnx` workspace to start csharp-ls. Open `.fs`, `.fsi`
 or `.fsx` for Ionide and FsAutoComplete. Run `dotnet restore` in a fresh
 checkout before using project references. Both languages use the nearest
@@ -62,10 +62,9 @@ If you open several solutions, `:FSharpShowLoadedProjects` and
 The shared `null-ls` client provides Fantomas formatting for F#.
 C# uses csharp-ls for formatting. Press Ctrl+Enter in normal mode to format.
 
-From this repository, run the same SDK or verify both language servers.
+To test both language servers in the default profile, run the following check.
 
 ```sh
-nix shell .#v3/dotnet -c dotnet --list-sdks
 nix build --no-link .#checks.aarch64-darwin.dotnet
 ```
 

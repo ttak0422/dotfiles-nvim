@@ -183,7 +183,6 @@
           } // lib.optionalAttrs (system == "aarch64-darwin") {
             "v3/default" = v3Neovim;
             "v3/hobby" = v3Neovim;
-            "v3/dotnet" = v3Pkgs.dotnet-sdk-combined;
             "v3/biz" = v3Editors.biz;
             "v3/bundle" = v3Bundle;
             "v3/nagi" = v3Editors.nagi;
