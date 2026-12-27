@@ -15,6 +15,7 @@ with packages;
   startupConfig = ''
     -- The SlackBuf backend reads this policy from its process environment.
     vim.env.SLACKBUF_AUTH_MODE = "${slackbufAuthMode}"
+    vim.env.DOTNET_ROOT = "${pkgs.dotnet-sdk-combined}/share/dotnet"
     vim.o.termguicolors = true
     -- Fyler clears netrw's group even when netrw is disabled before startup.
     vim.api.nvim_create_augroup("FileExplorer", { clear = false })
@@ -76,6 +77,7 @@ with packages;
   extraPackages = with pkgs; [
     jq
     git
+    dotnet-sdk-combined
   ]
   ++ configurations.extraPackages;
   plugins = configurations.plugins ++ [

@@ -39,12 +39,14 @@ return function(ctx)
   end, { noremap = true, silent = true, expr = true, buffer = bufnr, desc = "rename" })
 
   local function format(timeout)
-    -- none-ls owns the JVM formatter choice. Allow IDEA's 60s deadline plus cleanup.
-    local jvm = ({ java = true, groovy = true, kotlin = true })[vim.bo[bufnr].filetype]
+    -- none-ls owns the JVM formatters and Fantomas. Avoid running a second
+    -- formatter through FsAutoComplete. Allow IDEA's 60s deadline plus cleanup.
+    local ft = vim.bo[bufnr].filetype
+    local jvm = ({ java = true, groovy = true, kotlin = true })[ft]
     vim.lsp.buf.format({
       bufnr = bufnr,
       timeout_ms = jvm and 65000 or timeout,
-      name = jvm and "null-ls" or nil,
+      name = (jvm or ft == "fsharp") and "null-ls" or nil,
     })
   end
   vim.keymap.set("n", "<Leader>cF", function() format(1000) end, options("format"))

@@ -22,6 +22,9 @@ with sources;
     ## 使い方
     `vim.lsp.enable("pyright")` のように設定を有効にする。`:LspInfo` または `:checkhealth vim.lsp` で状態を確認する。旧 `require("lspconfig").….setup()` は非推奨。
 
+    C# はプロジェクトまたはソリューション内の `*.cs` を開くと csharp-ls が起動する。
+    `gd` で定義へ移動し、`gr` で参照を検索する。F# は Ionide が担当する。
+
     Markdown は markdown-oxide を使用する。`.git`・`.obsidian`・`.moxide.toml` をルートとして、
     ノート・見出し・ブロックへのリンク補完、`gd` による移動、`gr` による参照元検索を提供する。
     ファイル監視の動的登録を有効にし、外部で追加したノートも索引に反映する。
@@ -131,8 +134,14 @@ with sources;
               },
             }),
         })
+        vim.lsp.config("csharp_ls", {
+          capabilities = require("cmp_nvim_lsp").default_capabilities(),
+          root_dir = dofile("${../support/dotnet-root.lua}")(vim.lsp.config.csharp_ls.root_dir),
+          -- csharp-ls expects an object for the csharp workspace section, even with defaults.
+          settings = { csharp = vim.empty_dict() },
+        })
         vim.lsp.enable({
-          "bashls", "cssls", "dartls", "denols", "dhall_lsp_server", "eslint",
+          "bashls", "csharp_ls", "cssls", "dartls", "denols", "dhall_lsp_server", "eslint",
           "fennel_ls", "gopls", "html", "jsonls", "lua_ls", "markdown_oxide", "nil_ls",
           "pyright", "rubocop", "ruff", "solargraph", "taplo", "teal_ls",
           "terraformls", "vtsls", "yamlls",
@@ -140,12 +149,17 @@ with sources;
       '';
     args.attach_path = ../core/lsp-attach.lua;
   });
+  tests.dotnet = luaCheck {
+    name = "dotnet";
+    script = builtins.readFile ../checks/dotnet.lua;
+  };
   tests.markdown-oxide = luaCheck {
     name = "markdown-oxide";
     script = builtins.readFile ../checks/markdown-oxide.lua;
   };
   extraPackages = with pkgs; [
     bash-language-server
+    csharp-ls
     dart
     deno
     dhall-lsp-server

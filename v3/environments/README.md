@@ -41,6 +41,34 @@ The existing `v3/graph` output still describes the default profile.
 Inline environment checks are part of each profile's Divine checks; Neovide
 check output names have a `neovide-` prefix to avoid collisions.
 
+## C# and F#
+
+All five profiles include the .NET 11 and 10 SDKs. Open a `.cs` file in a
+`.csproj`, `.sln` or `.slnx` workspace to start csharp-ls. Open `.fs`, `.fsi`
+or `.fsx` for Ionide and FsAutoComplete. Run `dotnet restore` in a fresh
+checkout before using project references. Both languages use the nearest
+`.sln` or `.slnx` directory when solutions are nested.
+
+Use `gd` for a definition and `gr` for references. In F# buffers,
+`:FSharpShowLoadedProjects` shows the workspace, `:FsiShow` opens F#
+Interactive and `:FsiEvalBuffer` sends the buffer to it. Use Alt+Enter on a
+line or selection to evaluate it and Alt+@ to toggle F# Interactive.
+Ionide uses one interactive session per Neovim process. Run `:FsiReset`
+to clear that session before evaluating code in a different solution.
+In `:checkhealth vim.lsp`, expect `csharp_ls` for C# and `ionide` for F#.
+Ionide starts FsAutoComplete once per solution and reuses it for scripts.
+If you open several solutions, `:FSharpShowLoadedProjects` and
+`:FSharpReloadWorkspace` use the server attached to the current F# buffer.
+The shared `null-ls` client provides Fantomas formatting for F#.
+C# uses csharp-ls for formatting. Press Ctrl+Enter in normal mode to format.
+
+From this repository, run the same SDK or verify both language servers.
+
+```sh
+nix shell .#v3/dotnet -c dotnet --list-sdks
+nix build --no-link .#checks.aarch64-darwin.dotnet
+```
+
 ## Mimori sessions
 
 All five profiles include Mimori v2 and its Goda runtime. Start from the
