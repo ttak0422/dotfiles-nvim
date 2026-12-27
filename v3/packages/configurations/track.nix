@@ -39,7 +39,19 @@ with sources;
   config = luaConfig (
     # lua
     ''
-      require("track").setup({ vault_dir = os.getenv("HOME") .. "/track/" })
+      -- setup exports TRACK_VAULT. Keep the CLI selection when the first
+      -- Markdown buffer loads, including a registered default_vault.
+      local current, err = require("track.vault").current()
+      if not current or not current.path then
+        vim.notify(err or "Track could not resolve its vault", vim.log.levels.WARN)
+        return
+      end
+      require("track").setup({
+        vault_dir = current.path,
+        -- The v3 Markdown query already keeps fences visible. Track's
+        -- global replacement would restore host highlights for every note.
+        reveal_code_fences = false,
+      })
       dofile("${../support/telescope/open-from-prompt.lua}").setup_track()
     ''
   );
