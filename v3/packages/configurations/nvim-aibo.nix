@@ -25,7 +25,7 @@ with sources;
     Neovim 0.10.0 以上と利用する対話型 CLI が必要。README はベータ版で API や機能が変わり得ると明記している。
 
     ## 出典
-    [固定バージョンの README](https://github.com/lambdalisue/nvim-aibo/blob/0505c2ef5471d43fb48df5823ede9705b9c9e73e/README.md)
+    [固定バージョンの README](https://github.com/lambdalisue/nvim-aibo/blob/64c2f3f3b2e9aaafdcfa9fe1dd9e7cf35749cea1/README.md)
   '';
 
   plugin = sources.nvim-aibo;

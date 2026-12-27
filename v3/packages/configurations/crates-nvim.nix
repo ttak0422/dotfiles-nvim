@@ -4,6 +4,7 @@
   sources,
   definitions,
   luaConfig,
+  luaCheck,
   inputs',
 }:
 with sources;
@@ -18,16 +19,20 @@ with sources;
     - Rust の crates.io 依存関係を扱う。
 
     ## 使い方
-    `require("crates").setup()` で初期化する。README の遅延読み込み例は `Cargo.toml` を開くタイミングを指定している。詳細な操作は README からリンクされる Wiki に掲載されている。
+    `Cargo.toml` を開くと組み込みの言語サーバーが起動する。依存関係の詳細を hover で確認し、コードアクションから更新する。`:Crates` からも操作できる。
 
     ## 要件
     README に最低バージョンや追加の依存要件の記載はない。
 
     ## 出典
-    [固定バージョンの README](https://github.com/saecki/crates.nvim/blob/7039bc1d130e424232a7aa64ceddb170a154ff5b/README.md)
+    [固定バージョンの README](https://github.com/saecki/crates.nvim/blob/c5c50753e2b067b0a78eb96e6b3abccd960f7b8d/README.md)
   '';
 
   plugin = sources.crates-nvim;
+  lazy = true;
+  onCommands = [ "Crates" ];
+  onFiletypes = [ "toml" ];
+  onModules = [ "crates" ];
   config = luaConfig (
     # lua
     ''
@@ -41,4 +46,8 @@ with sources;
       })
     ''
   );
+  tests.crates-lsp = luaCheck {
+    name = "crates-lsp";
+    script = builtins.readFile ../checks/crates-lsp.lua;
+  };
 }

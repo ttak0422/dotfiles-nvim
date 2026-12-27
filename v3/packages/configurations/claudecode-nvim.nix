@@ -25,7 +25,7 @@ with sources;
     Neovim 0.8.0 以上、インストール済み Claude Code CLI。README は拡張端末機能用に snacks.nvim を挙げている。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/coder/claudecode.nvim/blob/af04fbf9c27c5c06b4d1ff022b551aa94e1df4aa/README.md)
+    [固定リビジョンの README](https://github.com/coder/claudecode.nvim/blob/d9ab81b9e21e15f26c6f31bb6b9dae37757a0efe/README.md)
   '';
   plugin = sources.claudecode-nvim;
   lazy = true;

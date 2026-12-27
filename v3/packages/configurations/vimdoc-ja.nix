@@ -25,6 +25,6 @@ with sources;
     README に必要な Vim / Neovim バージョンや設定手順の明記なし。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/vim-jp/vimdoc-ja/blob/cd987f402218ccea794230ad067dad4b522017e9/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/vim-jp/vimdoc-ja/blob/ce6b8e31b06ece5d372e54829a70fd53500af6a0/README.md)
   '';
 }

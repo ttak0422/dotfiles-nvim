@@ -6,7 +6,26 @@
   luaConfig,
   inputs',
 }:
-with sources;
+let
+  # LLDB 23.1.7 cannot find codesign in the Darwin sandbox. Keep the same
+  # CodeLLDB release from 26.11 in the Lua package's test inputs only.
+  rustaceanvim =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      pkgs.neovimUtils.buildNeovimPlugin {
+        checkInputs = [ pkgs.vimPlugins.neotest ];
+        luaAttr = pkgs.neovim-unwrapped.lua.pkgs.rustaceanvim.overrideAttrs (old: {
+          nativeCheckInputs = map (
+            dep:
+            if lib.getName dep == "vscode-lldb-adapter" then
+              inputs'.nixpkgs-stable.legacyPackages.vscode-extensions.vadimcn.vscode-lldb.adapter
+            else
+              dep
+          ) old.nativeCheckInputs;
+        });
+      }
+    else
+      pkgs.vimPlugins.rustaceanvim;
+in
 {
   doc = ''
     # rustaceanvim
@@ -25,13 +44,11 @@ with sources;
     Neovim 0.12 以上と rust-analyzer。Cargo プロジェクトには cargo、デバッグにはアダプターと nvim-dap、クレートグラフには Graphviz の dot が必要。
 
     ## 出典
-    [固定バージョンの README](https://github.com/mrcjkb/rustaceanvim/blob/v9.2.1/README.md)
+    [固定バージョンの README](https://github.com/mrcjkb/rustaceanvim/blob/v9.2.4/README.md)
   '';
 
-  plugin = pkgs.vimPlugins.rustaceanvim.overrideAttrs {
-    runtimeDeps = with pkgs; [
-      rust-analyzer-unwrapped
-    ];
+  plugin = rustaceanvim.overrideAttrs {
+    runtimeDeps = [ pkgs.rust-analyzer-unwrapped ];
   };
   config = luaConfig (
     # lua

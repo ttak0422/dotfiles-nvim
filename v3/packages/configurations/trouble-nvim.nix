@@ -26,7 +26,7 @@ with sources;
     Neovim 0.9.2 以降。0.10 未満では markdown / markdown_inline パーサーが必要。README は LSP 設定、診断ハイライト対応テーマ、既定アイコン用フォントを要求し、nvim-web-devicons は任意。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/folke/trouble.nvim/blob/bd67efe408d4816e25e8491cc5ad4088e708a69a/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/folke/trouble.nvim/blob/2013559c707ee997a205b29fb21cdde058bb9ad7/README.md)
   '';
   dependPlugins = [
     definitions.nvim-web-devicons

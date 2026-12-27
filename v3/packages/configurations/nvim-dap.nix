@@ -25,7 +25,7 @@ with sources;
     README の対応版は最新 nightly、0.12.x（推奨）、0.11.7。言語ごとのデバッグアダプターを別途インストール・設定する。UI 拡張は任意。
 
     ## 出典
-    [固定バージョンの README](https://github.com/mfussenegger/nvim-dap/blob/cfa2d58f4537aca6ca83e2de1a0d9f1491121264/README.md)
+    [固定バージョンの README](https://github.com/mfussenegger/nvim-dap/blob/844fb68fb8716fb85e68e133668f4f195ac7aa5f/README.md)
   '';
 
   plugin = sources.nvim-dap;

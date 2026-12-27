@@ -25,7 +25,7 @@ with sources;
     Neovim 0.11 以上と kotlin-lsp v271.3588.0 以上。サーバーは Java ランタイムを同梱する。
 
     ## 出典
-    [固定バージョンの README](https://github.com/AlexandrosAlexiou/kotlin.nvim/blob/b8c17730d3d50da82e0679d206e10e9cf2e54ae3/README.md)
+    [固定バージョンの README](https://github.com/AlexandrosAlexiou/kotlin.nvim/blob/cd660642d83d42775026d23ed42c1b5fe33f892b/README.md)
   '';
 
   plugin = sources.kotlin-nvim;

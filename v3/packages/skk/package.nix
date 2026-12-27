@@ -14,7 +14,7 @@ pkgs.buildGoModule {
     replace github.com/Shougo/goda-skk.vim => ./.deps/goda-skk
     EOF
   '';
-  vendorHash = "sha256-/kRCb0I8GWrf8Yz/ffJ+1xjE+uFqbbNqbnP0ACrLPOI=";
+  vendorHash = "sha256-ePcs34tSh9PbwTbWrFl/rRnuMNbc6CwIU2gPnQ0xEdw=";
   env.CGO_ENABLED = "0";
   ldflags = [
     "-s"

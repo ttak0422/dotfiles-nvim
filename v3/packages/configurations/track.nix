@@ -29,7 +29,7 @@ with sources;
     README の Nix 対応環境は x86_64 / aarch64 Linux と Apple silicon macOS。Nix 版プラグインは対応する track / track-lsp のパスを組み込む。最低 Neovim バージョンは未記載。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/ttak0422/track/blob/3ea23d1a18355c9319ab16951a68422c5c02c5b7/README.md)
+    [固定リビジョンの README](https://github.com/ttak0422/track/blob/545aa426afa367ea073aaa3ae50bdb7e673876e8/README.md)
   '';
   lazy = true;
   onCommands = [ "Track" ];

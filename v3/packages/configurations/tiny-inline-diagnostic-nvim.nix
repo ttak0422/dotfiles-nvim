@@ -26,7 +26,7 @@ with sources;
     Neovim 0.10 以降。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/rachartier/tiny-inline-diagnostic.nvim/blob/46ae9b3c8f3039e96ff4497d190ad0aee091f30d/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/rachartier/tiny-inline-diagnostic.nvim/blob/02804864ff560cf99be11ba4e5a0a7ef62f8593b/README.md)
   '';
   config = luaConfig (
     # lua

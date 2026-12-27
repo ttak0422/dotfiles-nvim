@@ -26,7 +26,7 @@ with sources;
     README に最低 Neovim バージョンや必須外部依存の明記なし。Telescope・セッションマネージャー連携は任意。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/tiagovla/scope.nvim/blob/d9ff1926b54c41ae2acf0bdb68119df8c6c4d676/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/tiagovla/scope.nvim/blob/d7b7e315975dee119248b818ed6785180b27c1f0/README.md)
   '';
   config = luaConfig (
     # lua

@@ -25,7 +25,7 @@ with sources;
     Neovim 0.10 以上。
 
     ## 出典
-    [固定バージョンの README](https://github.com/shortcuts/no-neck-pain.nvim/blob/83ed5249cfdfc5790ab2c05f96038eeca7dd9451/README.md)
+    [固定バージョンの README](https://github.com/shortcuts/no-neck-pain.nvim/blob/196f6a32c725e1d188f56ee6654b2edfe4120da5/README.md)
   '';
 
   plugin = sources.no-neck-pain-nvim;

@@ -9,7 +9,9 @@
 }:
 with sources;
 {
-  plugin = sources.nvim-web-devicons;
+  plugin = sources.nvim-web-devicons.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../../patches/devicons-refresh.patch ];
+  });
   doc = ''
     # Nvim-web-devicons
 
@@ -45,6 +47,8 @@ with sources;
     name = "devicons-overrides";
     script = ''
       local icons = require("nvim-web-devicons")
+      -- Switching between light and dark themes rebuilds the strict lookup tables.
+      icons.refresh()
       local icon, highlight = icons.get_icon("notes.norg", "norg", { strict = true })
       assert(icon == "", "norg must use the configured Neorg icon")
       assert(icons.get_icons_by_extension().norg.name == "Neorg", "norg override metadata must survive setup")

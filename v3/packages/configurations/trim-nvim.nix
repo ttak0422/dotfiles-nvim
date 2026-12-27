@@ -32,7 +32,15 @@ with sources;
   config = luaConfig (
     # lua
     ''
-      require("trim").setup({ ft_blocklist = { "markdown", "neorg", "norg" } })
+      require("trim").setup({
+        ft_blocklist = { "markdown", "neorg", "norg" },
+        -- Preserve the upstream order, but use :substitute's 'e' flag for
+        -- every pattern. A clean write must not leave E486 in v:errmsg.
+        trim_trailing = false,
+        trim_first_line = false,
+        trim_last_line = false,
+        patterns = { [[%s/\s\+$//e]], [[%s/\%^\n\+//e]], [[%s/\($\n\s*\)\+\%$//e]] },
+      })
     ''
   );
 
@@ -51,6 +59,9 @@ with sources;
       end
       assert(vim.deep_equal(before_write("text"), { "alpha", "beta" }),
         "Write hook must remove trailing whitespace and leading/trailing empty lines")
+      vim.api.nvim_exec_autocmds("BufWritePre", { group = "TrimNvim", buffer = buf })
+      assert(vim.v.errmsg == "", "clean write left an error: " .. vim.v.errmsg)
+      assert(vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), { "alpha", "beta" }))
       for _, filetype in ipairs({ "markdown", "neorg", "norg" }) do
         assert(vim.deep_equal(before_write(filetype), original),
           "Write hook must preserve whitespace for excluded filetype: " .. filetype)

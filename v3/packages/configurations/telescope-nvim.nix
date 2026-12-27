@@ -154,7 +154,7 @@ in
     LuaJIT 付き Neovim 0.11.7 以上と plenary.nvim。live_grep / grep_string には ripgrep が必要。fd、アイコン、ネイティブソーターは推奨の追加機能。
 
     ## 出典
-    [固定バージョンの README](https://github.com/nvim-telescope/telescope.nvim/blob/40aedd8a68c78a656a10a8d62d80c54af59420fb/README.md)
+    [固定バージョンの README](https://github.com/nvim-telescope/telescope.nvim/blob/1e1bab730218eaf97fce743be3f56e51075928ac/README.md)
 
     # telescope-fzf-native.nvim
 
@@ -443,7 +443,7 @@ in
   };
   tests.telescope-worktree-order = luaCheck {
     name = "telescope-worktree-order";
-    script = ''
+    script = builtins.readFile ../checks/telescope-gtr-picker.lua + ''
       require('telescope')
       local worktrees = require('config.telescope_worktrees')
       local root = vim.fn.tempname()
@@ -457,8 +457,12 @@ in
       run({ 'git', 'init', '-qb', 'main', repo })
       run({ 'git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial' }, repo)
       local live = root .. '/z-live'
-      run({ 'git', 'worktree', 'add', '-qb', 'match-live', live }, repo)
-      for _, name in ipairs({ 'match', 'onlystale' }) do
+      -- Telescope also fuzzy-matches the absolute temporary directory.
+      -- Distinct suffixes avoid incidental matches on parent directories.
+      local shared, stale_only = 'match-q9q9', 'onlystale-z8z8'
+      local live_branch = shared .. '-live-v7v7'
+      run({ 'git', 'worktree', 'add', '-qb', live_branch, live }, repo)
+      for _, name in ipairs({ shared, stale_only }) do
         local path = root .. '/a-' .. name
         run({ 'git', 'worktree', 'add', '-qb', name, path }, repo)
         vim.fn.delete(path, 'rf')
@@ -481,11 +485,10 @@ in
       vim.o.columns, vim.o.lines = 140, 40
       for _, factory in ipairs(factories) do
         conf.generic_sorter = factory
-        worktrees.pick({ cwd = repo, sorting_strategy = 'ascending' })
-        assert(vim.wait(3000, function() return vim.bo.filetype == 'TelescopePrompt' and state.get_selected_entry() ~= nil end, 10))
+        open_gtr_picker({ cwd = repo, sorting_strategy = 'ascending' }, notices, state.get_selected_entry)
         local prompt = vim.api.nvim_get_current_buf()
         local picker = state.get_current_picker(prompt)
-        for _, case in ipairs({ { "", 4 }, { 'match', 2 }, { 'onlystale', 1 }, { 'zzzznonexistent', 0 }, { "", 4 } }) do
+        for _, case in ipairs({ { "", 4 }, { shared, 2 }, { stale_only, 1 }, { 'zzzznonexistent', 0 }, { "", 4 } }) do
           picker:set_prompt(case[1])
           assert(vim.wait(3000, function()
             return state.get_current_line() == case[1] and picker.manager and picker.manager:num_results() == case[2]
@@ -495,9 +498,9 @@ in
             if entry.value.status == 'prunable' then seen_stale = true
             else assert(not seen_stale, 'healthy entry ranked below prunable') end
           end
-          if case[1] == 'match' then
+          if case[1] == shared then
             assert(state.get_selected_entry().value.path == live, 'strong stale match outranked healthy match')
-          elseif case[1] == 'onlystale' then
+          elseif case[1] == stale_only then
             opened = nil
             actions.select_default(prompt)
             assert(opened == nil and vim.bo.filetype == 'TelescopePrompt')
@@ -506,7 +509,7 @@ in
             assert(state.get_selected_entry() == nil, 'no-match must remain eligible for creation')
           end
         end
-        picker:set_prompt('match-live')
+        picker:set_prompt(live_branch)
         assert(vim.wait(3000, function()
           local entry = state.get_selected_entry()
           return picker.manager:num_results() == 1 and entry and entry.value.path == live
@@ -522,7 +525,7 @@ in
   };
   tests.telescope-gtr-worktrees = luaCheck {
     name = "telescope-gtr-worktrees";
-    script = ''
+    script = builtins.readFile ../checks/telescope-gtr-picker.lua + ''
       require("telescope")
       local worktrees = require('config.telescope_worktrees')
       local root = vim.fn.tempname()
@@ -624,8 +627,7 @@ in
       local notify, notices = vim.notify, {}
       vim.notify = function(message) notices[#notices + 1] = message end
       local function enter_missing(name)
-        worktrees.pick({ cwd = repo })
-        assert(vim.wait(3000, function() return vim.bo.filetype == 'TelescopePrompt' end, 10))
+        open_gtr_picker({ cwd = repo }, notices)
         state.get_selected_entry = function() return nil end
         state.get_current_line = function() return name end
         actions.select_default(vim.api.nvim_get_current_buf())
@@ -642,14 +644,23 @@ in
       end
       assert(run({ 'git', 'worktree', 'list', '--porcelain' }, repo) == before)
       selected = nil
+      -- Allow the existing 10 s for creation, then the full 15 s GTR go
+      -- deadline and a scheduled callback. Surface a CLI failure immediately.
+      local function wait_for_worktree()
+        local ready = vim.wait(26000, function()
+          local last = notices[#notices] or ""
+          return selected ~= nil or vim.startswith(last, 'gtr worktree creation failed:')
+            or vim.startswith(last, 'Worktree created but its path could not be resolved:')
+        end, 10)
+        assert(ready and selected ~= nil, vim.inspect(notices))
+      end
       -- A shell metacharacter is a literal ref character, never shell syntax.
-      worktrees.pick({ cwd = repo })
-      assert(vim.wait(3000, function() return vim.bo.filetype == 'TelescopePrompt' end, 10))
+      open_gtr_picker({ cwd = repo }, notices)
       local create_prompt = vim.api.nvim_get_current_buf()
       state.get_current_picker(create_prompt):set_prompt('new;literal')
       assert(vim.wait(3000, function() return state.get_current_line() == 'new;literal' and state.get_selected_entry() == nil end, 10))
       actions.select_default(create_prompt)
-      assert(vim.wait(10000, function() return selected ~= nil end, 10), vim.inspect(notices))
+      wait_for_worktree()
       assert(selected == vim.trim(run({ 'git', 'gtr', 'go', 'new;literal' }, repo)))
       assert(vim.fn.isdirectory(selected) == 1)
       -- An existing local branch without a worktree is supported by gtr.
@@ -665,7 +676,7 @@ in
         return original_system(args, opts, callback)
       end
       enter_missing('existing-local')
-      assert(vim.wait(10000, function() return selected ~= nil end, 10), vim.inspect(notices))
+      wait_for_worktree()
       assert(delayed_go and selected == vim.trim(run({ 'git', 'gtr', 'go', 'existing-local' }, repo)))
       -- A slow result from the original tab must not interrupt work in another.
       local origin = vim.api.nvim_get_current_tabpage()
@@ -675,7 +686,7 @@ in
       vim.cmd.tabnew()
       local other = vim.api.nvim_get_current_tabpage()
       local notice = #notices
-      assert(vim.wait(10000, function() return #notices > notice or selected ~= nil end, 10))
+      assert(vim.wait(16000, function() return #notices > notice or selected ~= nil end, 10), vim.inspect(notices))
       local created = vim.trim(run({ 'git', 'gtr', 'go', 'leave-during-go' }, repo))
       assert(vim.fn.isdirectory(created) == 1, 'the completed worktree must stay registered')
       assert(selected == nil and vim.api.nvim_get_current_tabpage() == other, 'late GTR go opened a file picker')

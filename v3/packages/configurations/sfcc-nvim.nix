@@ -27,7 +27,7 @@ with sources;
     カートリッジ順序は `dw.json` の `cartridgesPath` を参照する。カートリッジや tsconfig エイリアスに該当しなければ標準 `gf` へ戻る。最低 Neovim バージョンは README に未記載。
 
     ## 出典
-    [固定バージョンの README](https://github.com/ttak0422/sfcc.nvim/blob/7814c7bee01e5f3fce745ac23e859bd8ab91b53c/README.md)
+    [固定バージョンの README](https://github.com/ttak0422/sfcc.nvim/blob/a950a3ac70ebe01c19a4a1cb69b80b445cc6baa5/README.md)
   '';
 
   plugin = sources.sfcc-nvim;

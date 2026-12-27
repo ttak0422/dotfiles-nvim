@@ -19,7 +19,7 @@
     公開 save_tab/list/load/extension API を使用する。読み込み前の検証だけは固定版の
     `resession.util.get_session_file` / `resession.files.load_json_file` と JSON レイアウトに依存する。
     pin 更新時は inline checks で再検証する。
-    [上流（固定リビジョン）](https://github.com/stevearc/resession.nvim/tree/0983fbdd3fe938c80fb7dd33817f08f428426ac8)
+    [上流（固定リビジョン）](https://github.com/stevearc/resession.nvim/tree/da1ae75c18a7ca833f3b09548c202dfd7f5bf4ac)
   '';
   config = luaConfig (
     # lua
@@ -267,23 +267,36 @@
       for _, wanted in ipairs({ a, b }) do
         vim.api.nvim_set_current_tabpage(anchor_tab)
         select(choose(wanted))
-        wait(function() return vim.fn.getcwd(-1, 0) == wanted end)
+        wait(function() return not resession.is_loading() and vim.fn.getcwd(-1, 0) == wanted end)
         for _, tab in ipairs(original_tabs) do assert(vim.api.nvim_tabpage_is_valid(tab)) end
         assert(vim.api.nvim_win_get_buf(anchor_win) == anchor_buf)
-        local filenames = {}
+        -- Only splits belong to the saved tab layout. The UI can open a
+        -- transient float while the picker is closing or a file is loading.
+        local filenames, floats = {}, {}
         for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-          filenames[#filenames + 1] = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+          local buf = vim.api.nvim_win_get_buf(win)
+          if vim.api.nvim_win_get_config(win).relative == "" then
+            filenames[#filenames + 1] = vim.api.nvim_buf_get_name(buf)
+          else
+            floats[#floats + 1] = vim.bo[buf].filetype
+          end
         end
-        assert(vim.tbl_contains(filenames, wanted .. "/second.txt"))
-        if wanted == a then
-          assert(#filenames == 2 and vim.tbl_contains(filenames, a .. "/first.txt"))
-        else
-          assert(#filenames == 1)
-        end
+        table.sort(filenames)
+        local expected = wanted == a and { a .. "/first.txt", a .. "/second.txt" } or { b .. "/second.txt" }
+        assert(vim.deep_equal(filenames, expected),
+          vim.inspect({ expected = expected, restored = filenames, floats = floats, notices = notices }))
       end
       assert(load_calls == 2 and #vim.api.nvim_list_tabpages() == #original_tabs + 2)
-      -- Removal after opening the real picker must be refused before upstream load.
       vim.api.nvim_set_current_tabpage(anchor_tab)
+      -- Let GitSigns finish reading the fixture and close its buffer before
+      -- deleting the checkout, so a pending Git job never loses its cwd.
+      local removed_buf = vim.fn.bufnr(b .. "/second.txt")
+      assert(removed_buf > 0)
+      assert(vim.wait(5000, function()
+        return require("gitsigns").get_hunks(removed_buf) ~= nil
+      end, 10), "GitSigns did not finish reading the worktree")
+      vim.api.nvim_buf_delete(removed_buf, {})
+      -- Removal after opening the real picker must be refused before upstream load.
       before = snapshot()
       prompt = choose(b)
       run({ "git", "worktree", "remove", "--force", b }, repo)

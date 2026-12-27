@@ -25,7 +25,7 @@ with sources;
     Neovim 0.7 以上。README は Tree-sitter 連携用に `check_ts` と `ts_config` の設定例を示す。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/windwp/nvim-autopairs/blob/3172f40c16563db871a58f20d205c710ad782311/README.md)
+    [固定リビジョンの README](https://github.com/windwp/nvim-autopairs/blob/f44225babc62e66ab77e4a9ab3af5223cbe518e4/README.md)
   '';
   plugin = sources.nvim-autopairs;
   config = luaConfig (

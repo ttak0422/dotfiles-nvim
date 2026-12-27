@@ -23,6 +23,6 @@
     READMEは同名の別ツールとの衝突を避けるため、プラグインバイナリを`goda`と命名しないよう案内しています。
 
     ## 出典
-    [goda.vim README（v0.12.0の固定revision）](https://github.com/Shougo/goda.vim/blob/dbaf180e128608146ab0e4176860b5f7ed15a90e/README.md)
+    [goda.vim README（v0.23.0の固定revision）](https://github.com/Shougo/goda.vim/blob/2622e97b0f88dc4cf559baafbcea9e6efb4994cc/README.md)
   '';
 }

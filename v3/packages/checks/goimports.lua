@@ -49,7 +49,12 @@ assert(vim.deep_equal(actual, expected), "Go formatting failed: " .. vim.inspect
 vim.lsp.buf.format({ bufnr = buf, name = "null-ls", timeout_ms = 15000 })
 assert(vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), expected), "Go formatting must be idempotent")
 vim.cmd("checkhealth null-ls")
-local health = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+-- Neovim 0.13 schedules the report after :checkhealth returns.
+local report = vim.api.nvim_get_current_buf()
+assert(vim.wait(5000, function()
+  return vim.api.nvim_buf_line_count(report) > 1
+end, 20), "null-ls health report timed out")
+local health = table.concat(vim.api.nvim_buf_get_lines(report, 0, -1, false), "\n")
 for _, command in ipairs({ "goimports", "gofumpt", "staticcheck" }) do
   assert(health:find(command .. ': the command "' .. command .. '" is executable.', 1, true), health)
 end

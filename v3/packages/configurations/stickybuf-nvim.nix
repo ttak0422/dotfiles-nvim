@@ -25,7 +25,7 @@ with sources;
     Neovim 0.8 以上。
 
     ## 出典
-    [固定バージョンの README](https://github.com/stevearc/stickybuf.nvim/blob/9e00edfd94baef4a78b4248ae8309a2d4943f118/README.md)
+    [固定バージョンの README](https://github.com/stevearc/stickybuf.nvim/blob/a788fdc918e3946a6c731b424530c3f6ab54f512/README.md)
   '';
 
   plugin = sources.stickybuf-nvim;

@@ -26,7 +26,7 @@ with sources;
     Neovim 0.11.0 以降と比較的新しい Git。古い Git では一部機能が動作しない場合がある。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/lewis6991/gitsigns.nvim/blob/ef707fb93301a9b856f36eae4c8f56f5b988a794/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/lewis6991/gitsigns.nvim/blob/af9d944f1975414b5642cc189fb80af65f04d547/README.md)
   '';
   dependPlugins = [
     definitions.plenary-nvim

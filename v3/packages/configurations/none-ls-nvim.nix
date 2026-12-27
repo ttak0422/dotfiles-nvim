@@ -29,7 +29,7 @@ in
     README は最新 stable Neovim を開発・テスト対象とし、HEAD は best-effort としている。導入例は plenary.nvim を依存に指定する。外部実行ファイルは選択するソースに依存。
 
     ## 出典
-    [固定リビジョンの README](https://github.com/nvimtools/none-ls.nvim/blob/0b281893e36fe147077b49f022bf9cd78af3ad12/README.md)
+    [固定リビジョンの README](https://github.com/nvimtools/none-ls.nvim/blob/838f6f9df491bf0d3e5afc91866a052ed5d6e680/README.md)
   '';
   plugin = sources.none-ls-nvim.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ../support/none-ls-cache-reset.patch ];
