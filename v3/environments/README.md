@@ -78,7 +78,8 @@ repository root with the pinned dependencies.
 nix run .#v3/default -- +Mimori
 nix run .#v3/nagi -- +KomadoMimori +MimoriNew
 nix build --no-link \
-  .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori
+  .#checks.aarch64-darwin.mimori-client .#checks.aarch64-darwin.komado-mimori \
+  .#checks.aarch64-darwin.mimori-context
 ```
 
 To try a sibling Mimori checkout with both Komado panels open, run
@@ -175,7 +176,7 @@ left panel shows the title, review and CI summary while the detail is visible.
 `:MimoriPR` opens the current GitHub PR. `:MimoriIssue` lists issues.
 The context menu also includes Git worktrees, Bitbucket Cloud, Linear,
 Jira Cloud and Confluence Cloud. Configure each service as described
-in the [Mimori context guide](https://github.com/ttak0422/mimori/blob/f436b31e2a0c188b528354315e238c276dddc7a3/docs/context.md).
+in the [Mimori context guide](https://github.com/ttak0422/mimori/blob/a7ba703a0446c59350ad389a839ace1346ede1a1/docs/context.md).
 GitHub writes require confirmation.
 
 Personal profiles use Track's current vault by default. Opening a Markdown

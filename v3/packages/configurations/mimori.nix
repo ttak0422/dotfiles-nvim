@@ -97,7 +97,7 @@ in
         local has_panel = ${lib.boolToString hasPanel}
       '' + builtins.readFile ../checks/mimori-client.lua;
     };
-  } // lib.optionalAttrs hasContext {
+    # A pin without Work Context must fail this check instead of hiding it.
     mimori-context = luaCheck {
       name = "mimori-context";
       ui = true;
