@@ -20,10 +20,6 @@ let
 in
 plugins
 // {
-  hud-nvim = plugins.hud-nvim.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ../patches/hud-nvim-modified.patch ];
-  });
-
   komado-nvim = plugins.komado-nvim.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ../patches/komado-nvim-buffer.patch ];
   });

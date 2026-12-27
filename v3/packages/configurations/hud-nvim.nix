@@ -30,7 +30,7 @@ with sources;
     Neovim 0.10 以上。
 
     ## 出典
-    [固定バージョンの README](https://github.com/ttak0422/hud.nvim/blob/a1149f48fd37f6d5eadc8244b60929b253e05b8a/README.md)
+    [固定バージョンの README](https://github.com/ttak0422/hud.nvim/blob/b17edf0a4b3216f9e7102a596add2a7faeaeb44c/README.md)
   '';
 
   plugin = sources.hud-nvim;
