@@ -50,7 +50,7 @@ in
     README の上流回帰テスト対象は Neovim 0.11.4・0.12.5・0.12.6 で、それより古い版の互換性は未確認。
 
     ## 出典
-    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/754d3848694c7dd01d4b2d0ba6284b9c8f3495aa/README.md)
+    - [上流 README（固定リビジョン）](https://github.com/ttak0422/komado.nvim/blob/942e89eac090d0a341c5d792d0b650e6912c7c17/README.md)
   '';
   dependPlugins = [
     definitions.worktab-nvim

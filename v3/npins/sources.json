@@ -726,9 +726,9 @@
       },
       "branch": "main",
       "submodules": false,
-      "revision": "754d3848694c7dd01d4b2d0ba6284b9c8f3495aa",
-      "url": "https://github.com/ttak0422/komado.nvim/archive/754d3848694c7dd01d4b2d0ba6284b9c8f3495aa.tar.gz",
-      "hash": "sha256-15TPvycFdN2VRqcUF6gwGMilTJaovN/V+7/ul6/OjqI="
+      "revision": "942e89eac090d0a341c5d792d0b650e6912c7c17",
+      "url": "https://github.com/ttak0422/komado.nvim/archive/942e89eac090d0a341c5d792d0b650e6912c7c17.tar.gz",
+      "hash": "sha256-/s8CTCZs12E3bijmQ19gxHoBqTFLR8LcQ0RKz8YEnF0="
     },
     "kotlin.nvim": {
       "type": "Git",
