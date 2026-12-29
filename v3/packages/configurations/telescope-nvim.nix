@@ -214,7 +214,9 @@ in
     # telescope-mr
 
     ## 概要
-    vim-mr の履歴を Telescope で選択する。
+    core が起動時から記録するファイル（MRU）、保存先（MRW）、
+    Git リポジトリ（MRR）、作業ディレクトリ（MRD）の履歴から選択する。
+    シンボリックリンクで開いたファイルは、Track のノート名などリンク側の名前で残る。
 
     ## 使い方
     `:Telescope mr mru` / `mrw` / `mrr` / `mrd` で利用する。
@@ -222,7 +224,7 @@ in
     `<Leader>Fru` / `Frr` / `Frw` は全体の履歴を表示する。
 
     ## 要件
-    Telescope と vim-mr の Vimscript API を使用する。Denops / Deno は不要。
+    Telescope と core の `mr#…#list()` を使用する。Denops / Deno は不要。
 
     ## 出典
     [固定リビジョンの実装](https://github.com/ttak0422/telescope-mr/blob/eea3fd6ae1eb41c306321d0ac3dfcbf2ad666558/lua/telescope/_extensions/mr.lua)
@@ -265,7 +267,6 @@ in
     telescope-ui-select-nvim
   ];
   dependPlugins = [
-    definitions.vim-mr
     definitions.plenary-nvim
     definitions.project-nvim
     definitions.worktab-nvim
@@ -832,14 +833,15 @@ in
         return vim.fn.executable(dir .. '/deno') == 0
       end, vim.split(vim.env.PATH, ':', { plain = true })), ':')
       assert(vim.fn.executable('deno') == 0)
-      local root = assert(vim.uv.fs_realpath(vim.env.HOME)) .. '/MR-fixtures'
+      local root = vim.env.HOME .. '/MR-fixtures'
       local repo, other = root .. '/repo', root .. '/repo-other'
+      vim.fn.mkdir(root .. '/physical', 'p')
+      assert(vim.uv.fs_symlink('physical', repo))
       for _, dir in ipairs({ repo .. '/.git', repo .. '/space dir', other .. '/.git' }) do
         vim.fn.mkdir(dir, 'p')
       end
       local file, outside = repo .. '/space dir/file with spaces.txt', other .. '/outside.txt'
       vim.fn.writefile({ 'inside' }, file)
-      vim.fn.writefile({ 'repository marker' }, repo .. '/plain.txt')
       vim.fn.writefile({ 'outside' }, outside)
       local function list(kind) return vim.fn['mr#' .. kind .. '#list']() end
       local function wait(predicate, message)
@@ -852,21 +854,25 @@ in
       end
       vim.cmd.cd(vim.fn.fnameescape(other))
       visit(outside)
-      -- Upstream MRR's finddir search does not escape spaces in parent paths.
-      -- Record the repository from a plain path; exercise space-safe MRU/MRW below.
-      visit(repo .. '/plain.txt')
       vim.cmd.cd(vim.fn.fnameescape(repo .. '/space dir'))
-      visit(file)
+      -- :cd resolves directory links internally. Relative reads, writes and
+      -- scoped Telescope searches must all agree on the requested name.
+      visit('./file with spaces.txt')
       local wanted = { mru = file, mrw = file, mrr = repo, mrd = repo .. '/space dir' }
       for kind, path in pairs(wanted) do
-        wait(function() return vim.tbl_contains(list(kind), path) end, kind .. ': missing automatic record')
+        local cache = vim.fn.expand(vim.g['mr#' .. kind .. '#filename'])
+        wait(function()
+          return vim.fn.filereadable(cache) == 1 and vim.fn.readfile(cache)[1] == path
+        end, kind .. ': missing automatic record on disk')
+        assert(list(kind)[1] == path, kind .. ': wrong recency order')
       end
       assert(not package.loaded.telescope, 'file events must not activate Telescope')
       -- Stop writers before checking persisted stale entries and deletion.
       for kind in pairs(wanted) do vim.fn['mr#' .. kind .. '#stop_recording']() end
       local filename = vim.fn.expand(vim.g['mr#mru#filename'])
-      vim.fn.writefile({ file, outside, root .. '/missing.txt' }, filename)
-      assert(vim.deep_equal(list('mru'), { file, outside }), 'stale files must be filtered')
+      vim.fn.writefile({ file, outside, file, root .. '/missing.txt' }, filename)
+      assert(vim.deep_equal(list('mru'), { file, outside }), 'stale and duplicate files must be filtered')
+      assert(vim.deep_equal(vim.fn['mr#filter'](list('mru'), repo), { file }), 'cwd must exclude sibling paths')
       vim.cmd.cd(vim.fn.fnameescape(repo))
       vim.o.lines, vim.o.columns = 60, 220
       local function check_picker(open, expected, rejected, kind)
@@ -916,6 +922,7 @@ in
         check_picker(mapping('<Leader>Fr' .. key), { inside, elsewhere }, nil, kind)
       end
       local telescope = require('telescope')
+      check_picker(function() telescope.extensions.mr.mru({ cwd = '.' }) end, { file }, { outside }, 'mru')
       for kind, path in pairs(wanted) do
         check_picker(function() telescope.extensions.mr[kind]({ previewer = false }) end, { path }, nil, kind)
       end
@@ -924,11 +931,16 @@ in
       require('telescope.actions').close(vim.api.nvim_get_current_buf())
       for kind, path in pairs(wanted) do
         vim.fn['mr#' .. kind .. '#delete'](path)
-        wait(function() return not vim.tbl_contains(list(kind), path) end, kind .. ': delete failed')
+        local cache = vim.fn.expand(vim.g['mr#' .. kind .. '#filename'])
+        wait(function() return not vim.tbl_contains(vim.fn.readfile(cache), path) end, kind .. ': delete failed')
       end
       no_denops()
       assert(vim.fn.executable('deno') == 0)
     '';
+  };
+  tests.telescope-mr-track = luaCheck {
+    name = "telescope-mr-track";
+    script = builtins.readFile ../checks/telescope-mr-track.lua;
   };
   tests.telescope-first-ui-select = luaCheck {
     name = "telescope-first-ui-select";
