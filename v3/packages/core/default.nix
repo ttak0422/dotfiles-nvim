@@ -277,6 +277,10 @@ in
 
       Core records MRU, MRW, MRR and MRD before Telescope loads. The mr# API
       and line-oriented ~/.cache/mr/ histories are shared across profiles.
+      Each writer locks the adjacent .lock file while merging and replacing
+      a history. Leave these files in place. macOS releases the lock when
+      the writer closes it or exits. Busy writers retry in the background.
+      On exit, Neovim waits up to 500 ms for locks and warns on timeout.
       Paths retain the symlink names used to open and write Track notes.
       Existing Neorg and Avante mappings are retained for compatibility although those
       plugins were not enabled by the source profile. The first vim.ui.select

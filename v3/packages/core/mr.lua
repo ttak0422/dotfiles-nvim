@@ -60,11 +60,10 @@ function M.list(kind)
   return items
 end
 
-local function save(kind)
+local function replace(kind)
   local history = histories[kind]
   local items = M.list(kind)
   local data = #items == 0 and "" or table.concat(items, "\n") .. "\n"
-  vim.fn.mkdir(vim.fs.dirname(history.file), "p", 448) -- 0700
   -- Readers in other Neovim sessions should always see a complete file.
   local fd, tmp = assert(uv.fs_mkstemp(history.file .. ".XXXXXX"))
   local written, err = uv.fs_write(fd, data, 0)
@@ -81,16 +80,40 @@ local function save(kind)
   error(err or close_err or "incomplete history write")
 end
 
-local function flush(kind)
+local function save(kind, deadline)
+  local file = histories[kind].file
+  vim.fn.mkdir(vim.fs.dirname(file), "p", 448) -- 0700
+  -- Lock a stable inode on Darwin. Renaming the data file would leave
+  -- a lock on that file guarding the old version. Never unlink the lock.
+  local c = uv.constants
+  local flags = bit.bor(c.O_CREAT, c.O_RDWR, c.O_EXLOCK, c.O_NONBLOCK)
+  while true do
+    local fd, err, code = uv.fs_open(file .. ".lock", flags, 384) -- 0600
+    if fd then
+      local ok, failure = pcall(replace, kind)
+      assert(uv.fs_close(fd))
+      if not ok then error(failure, 0) end
+      return true
+    end
+    if code ~= "EAGAIN" then error(err) end
+    if not deadline then return false end
+    if uv.hrtime() >= deadline then error("timed out waiting to save " .. file) end
+    uv.sleep(10)
+  end
+end
+
+local function flush(kind, deadline)
   local history = histories[kind]
   if history.timer then
     vim.fn.timer_stop(history.timer)
     history.timer = nil
   end
   if #history.pending == 0 then return end
-  local ok, err = pcall(save, kind)
+  local ok, saved = pcall(save, kind, deadline)
   if not ok then
-    vim.notify(kind .. ": " .. err, vim.log.levels.WARN)
+    vim.notify(kind .. ": " .. saved, vim.log.levels.WARN)
+  elseif not saved then
+    history.timer = vim.fn.timer_start(50, function() flush(kind) end)
   end
 end
 
@@ -185,8 +208,10 @@ function M.setup()
     directory(M.cwd())
   end)
   on("VimLeavePre", function()
+    -- Timers cannot retry after exit. Bound the wait across all histories.
+    local deadline = uv.hrtime() + 500 * 1e6
     for kind in pairs(histories) do
-      flush(kind)
+      flush(kind, deadline)
     end
   end)
   vim.g.loaded_mr = 1
