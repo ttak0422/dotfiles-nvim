@@ -7,13 +7,7 @@ on:
   workflow_dispatch:
 jobs:
   check-flake:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            system: aarch64-darwin
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -31,4 +25,4 @@ jobs:
       # Keep the focused regression suite. Full v3 packages and the v3 inline
       # package tests are evaluated and run locally, not by this CI target.
       - name: Run focused regression checks
-        run: nix build .#legacyPackages.${{ matrix.system }}.ci-checks --no-link --print-build-logs
+        run: nix build .#ci-checks --no-link --print-build-logs

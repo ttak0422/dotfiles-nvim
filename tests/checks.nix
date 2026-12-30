@@ -1,11 +1,11 @@
 { pkgs }:
 {
   workflows = pkgs.runCommand "workflow-lint" { nativeBuildInputs = [ pkgs.actionlint ]; } ''
-    actionlint ${../.github/workflows/flake-check.yml}
+    actionlint ${../.github/workflows/flake-check.yml} \
+      ${../.github/workflows/divine-graph-pages.yml}
     touch "$out"
   '';
-}
-// pkgs.lib.optionalAttrs pkgs.stdenv.isDarwin {
+
   mr-history =
     let
       runtime = pkgs.linkFarm "mr-runtime" (

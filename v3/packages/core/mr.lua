@@ -80,15 +80,35 @@ local function replace(kind)
   error(err or close_err or "incomplete history write")
 end
 
+-- Lock a stable inode: replacing the history file changes its inode.
+-- Closing the descriptor releases the lock. Never unlink the lock file.
+local try_lock
+local c = uv.constants
+if c.O_EXLOCK and c.O_EXLOCK ~= 0 then
+  local flags = bit.bor(c.O_CREAT, c.O_RDWR, c.O_EXLOCK, c.O_NONBLOCK)
+  function try_lock(path)
+    return uv.fs_open(path, flags, 384) -- 0600
+  end
+else
+  -- Linux requires a separate flock(2) after open(2).
+  local ffi = require("ffi")
+  ffi.cdef[[int flock(int fd, int operation);]]
+  local LOCK_EX, LOCK_NB = 2, 4
+  function try_lock(path)
+    local fd, err, code = uv.fs_open(path, bit.bor(c.O_CREAT, c.O_RDWR), 384)
+    if not fd then return nil, err, code end
+    if ffi.C.flock(fd, bit.bor(LOCK_EX, LOCK_NB)) == 0 then return fd end
+    err, code = uv.translate_sys_error(ffi.errno())
+    assert(uv.fs_close(fd))
+    return nil, err, code
+  end
+end
+
 local function save(kind, deadline)
   local file = histories[kind].file
   vim.fn.mkdir(vim.fs.dirname(file), "p", 448) -- 0700
-  -- Lock a stable inode on Darwin. Renaming the data file would leave
-  -- a lock on that file guarding the old version. Never unlink the lock.
-  local c = uv.constants
-  local flags = bit.bor(c.O_CREAT, c.O_RDWR, c.O_EXLOCK, c.O_NONBLOCK)
   while true do
-    local fd, err, code = uv.fs_open(file .. ".lock", flags, 384) -- 0600
+    local fd, err, code = try_lock(file .. ".lock")
     if fd then
       local ok, failure = pcall(replace, kind)
       assert(uv.fs_close(fd))
