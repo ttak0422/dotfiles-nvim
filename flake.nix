@@ -83,7 +83,7 @@
 
   outputs =
     inputs@{ flake-parts, ... }:
-    flake-parts.lib.mkFlake { inherit inputs; } {
+    flake-parts.lib.mkFlake { inherit inputs; } ({ withSystem, ... }: {
       systems = builtins.filter (system: system != "x86_64-darwin") (import inputs.systems);
       perSystem =
         {
@@ -125,11 +125,11 @@
             pkgs = v3Pkgs;
             inherit configuration;
           }) v3Configurations;
-          v3Configuration = v3Configurations.default;
           v3Bundle = v3Bundles.default;
           v3Graph = inputs.divine.lib.mkGraph {
+            # Render on the host, but always describe the Apple Silicon editor.
             pkgs = v3Pkgs;
-            configuration = v3Configuration;
+            configuration = withSystem "aarch64-darwin" ({ v3Configuration, ... }: v3Configuration);
           };
           v3GraphApp = v3Pkgs.writeShellApplication {
             name = "v3-default-graph";
@@ -176,10 +176,12 @@
 
         in
         {
+          _module.args.v3Configuration = v3Configurations.default;
           packages = {
             # Also expose the CLI to flakes consuming dotfiles-nvim, on every
             # supported system, independently of the macOS-only Neovim profile.
             inherit (v3Pkgs) git-gtr;
+            "v3/graph" = v3Graph;
           } // lib.optionalAttrs (system == "aarch64-darwin") {
             "v3/default" = v3Neovim;
             "v3/hobby" = v3Neovim;
@@ -188,9 +190,7 @@
             "v3/nagi" = v3Editors.nagi;
             "v3/neovide" = v3Editors.neovide;
             "v3/neovide-biz" = v3Editors.neovide-biz;
-            "v3/graph" = v3Graph;
           };
-          # The graph uses the same complete, macOS-only configuration as v3/default.
           apps = lib.optionalAttrs (system == "aarch64-darwin") {
             "v3/nagi" = {
               type = "app";
@@ -256,5 +256,5 @@
             packages = [ pkgs.npins ];
           };
         };
-    };
+    });
 }

@@ -1,7 +1,11 @@
 -- One history per kind, shared by all editor profiles through ~/.cache/mr.
 local M = {}
 local uv = vim.uv
+local ffi = require("ffi")
 local histories = {}
+
+ffi.cdef[[int flock(int fd, int operation);]]
+local LOCK_EX, LOCK_NB = 2, 4
 
 -- Neovim reports the physical cwd after :cd. Remember the requested name
 -- in its own scope, and stop using a link if it has been moved or retargeted.
@@ -83,23 +87,23 @@ end
 local function save(kind, deadline)
   local file = histories[kind].file
   vim.fn.mkdir(vim.fs.dirname(file), "p", 448) -- 0700
-  -- Lock a stable inode on Darwin. Renaming the data file would leave
-  -- a lock on that file guarding the old version. Never unlink the lock.
-  local c = uv.constants
-  local flags = bit.bor(c.O_CREAT, c.O_RDWR, c.O_EXLOCK, c.O_NONBLOCK)
-  while true do
-    local fd, err, code = uv.fs_open(file .. ".lock", flags, 384) -- 0600
-    if fd then
-      local ok, failure = pcall(replace, kind)
-      assert(uv.fs_close(fd))
-      if not ok then error(failure, 0) end
-      return true
+  -- Keep the lock on a stable inode across history renames. Closing the
+  -- descriptor releases it even on process exit. Never unlink the lock file.
+  local fd = assert(uv.fs_open(file .. ".lock", "a+", 384)) -- 0600
+  local ok, saved = pcall(function()
+    while ffi.C.flock(fd, bit.bor(LOCK_EX, LOCK_NB)) ~= 0 do
+      local err, code = uv.translate_sys_error(ffi.errno())
+      if code ~= "EAGAIN" then error(err) end
+      if not deadline then return false end
+      if uv.hrtime() >= deadline then error("timed out waiting to save " .. file) end
+      uv.sleep(10)
     end
-    if code ~= "EAGAIN" then error(err) end
-    if not deadline then return false end
-    if uv.hrtime() >= deadline then error("timed out waiting to save " .. file) end
-    uv.sleep(10)
-  end
+    replace(kind)
+    return true
+  end)
+  assert(uv.fs_close(fd))
+  if not ok then error(saved, 0) end
+  return saved
 end
 
 local function flush(kind, deadline)

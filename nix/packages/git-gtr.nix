@@ -57,7 +57,9 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
 
-  doInstallCheck = true;
+  # In a Linux Nix sandbox, / can belong to an unmapped UID. GTR rejects
+  # that ancestor of every Git config. CI runs the same test on the host.
+  doInstallCheck = !stdenvNoCC.hostPlatform.isLinux;
   installCheckPhase = ''
     runHook preInstallCheck
     export PATH="$out/bin:${lib.makeBinPath [ git ]}:$PATH"
