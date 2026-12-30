@@ -57,6 +57,7 @@ let
     import ./after/ftplugin.nix { inherit pkgs; }
     // import ./after/lsp.nix { inherit pkgs; }
     // import ./after/ftdetect.nix { inherit nginxPlugin; }
+    // import ./mr.nix
     // { "lua/v3-git-editor.lua" = builtins.readFile ./git-editor.lua; };
   runtime = pkgs.linkFarm "nvim-v3-core-runtime" (
     pkgs.lib.mapAttrsToList (name: text: {
@@ -135,6 +136,9 @@ in
     # The profile declares the plugins needed by these immediate setup calls.
     config = # lua
       ''
+        local mr = require("config.mr")
+        mr.setup()
+
         local function link_statusline_to_separator()
           vim.api.nvim_set_hl(0, "StatusLine", { link = "WinSeparator" })
           vim.api.nvim_set_hl(0, "StatusLineNC", { link = "WinSeparator" })
@@ -229,7 +233,7 @@ in
         end
         for key, kind in pairs({ u = "mru", r = "mrr", w = "mrw" }) do
           vim.keymap.set("n", "<Leader>fr" .. key, function()
-            require("telescope").extensions.mr[kind]({ cwd = vim.fn.getcwd() })
+            require("telescope").extensions.mr[kind]({ cwd = mr.cwd() })
           end, { silent = true, desc = " " .. kind:upper() })
           vim.keymap.set("n", "<Leader>Fr" .. key, function()
             require("telescope").extensions.mr[kind]()
@@ -271,8 +275,14 @@ in
       remotely and in a new editor. Personal ~/config.lua and config-local remain
       enabled, so reproducible checks use an isolated HOME.
 
-      Telescope MR uses vim-mr’s Vimscript API without Denops. Existing
-      Neorg and Avante mappings are retained for compatibility although those
+      Core records MRU, MRW, MRR and MRD before Telescope loads. The mr# API
+      and line-oriented ~/.cache/mr/ histories are shared across profiles.
+      Each writer locks the adjacent .lock file while merging and replacing
+      a history. Leave these files in place. macOS releases the lock when
+      the writer closes it or exits. Busy writers retry in the background.
+      On exit, Neovim waits up to 500 ms for locks and warns on timeout.
+      Paths retain the symlink names used to open and write Track notes.
+      Existing Neorg and Avante mappings are retained for compatibility although those
       plugins were not enabled by the source profile. The first vim.ui.select
       loads Telescope and delegates to its installed ui-select handler.
       Deno LSP is retained: it is not a Denops dependency.

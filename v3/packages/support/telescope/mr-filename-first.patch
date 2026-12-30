@@ -1,28 +1,33 @@
 diff --git a/lua/telescope/_extensions/mr.lua b/lua/telescope/_extensions/mr.lua
-index c6c3626..4e2fba6 100644
+index c6c3626..18f92ac 100644
 --- a/lua/telescope/_extensions/mr.lua
 +++ b/lua/telescope/_extensions/mr.lua
-@@ -3,9 +3,10 @@ local finders = require("telescope.finders")
- local sorters = require("telescope.sorters")
+@@ -4,8 +4,11 @@ local sorters = require("telescope.sorters")
  local pickers = require("telescope.pickers")
  local conf = require("telescope.config").values
 +local utils = require("telescope.utils")
++local mr = require("config.mr")
  
  -- Common picker function for MR (mr.vim) integration
 -local function create_mr_picker(opts, title, list_function)
+-	opts = opts or {}
 +local function create_mr_picker(opts, title, list_function, files)
- 	opts = opts or {}
++	opts = vim.tbl_extend("force", {}, opts or {})
++	if opts.cwd then opts.cwd = mr.absolute(opts.cwd) end
  	local results = list_function()
  
-@@ -18,11 +19,23 @@ local function create_mr_picker(opts, title, list_function)
+@@ -18,11 +21,26 @@ local function create_mr_picker(opts, title, list_function)
  		end, results)
  	end
  
 +	local entry_maker
 +	if files then
-+		opts = vim.tbl_extend("keep", {}, opts, { path_display = { "filename_first" } })
++		local display_opts = vim.tbl_extend("keep", {}, opts, {
++			path_display = { "filename_first" },
++			cwd = mr.cwd(),
++		})
 +		local function display(entry)
-+			return utils.transform_path(opts, entry.value)
++			return utils.transform_path(display_opts, entry.value)
 +		end
 +		entry_maker = function(path)
 +			return { value = path, ordinal = path, display = display }
@@ -38,7 +43,7 @@ index c6c3626..4e2fba6 100644
  				}),
  				sorter = sorters.get_substr_matcher(),
  				previewer = conf.file_previewer(opts),
-@@ -33,13 +46,13 @@ end
+@@ -33,13 +51,13 @@ end
  return telescope.register_extension({
  	exports = {
  		mru = function(opts)
