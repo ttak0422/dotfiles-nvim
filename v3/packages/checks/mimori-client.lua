@@ -20,12 +20,17 @@ local dir = vim.fs.joinpath(root, "codex")
 vim.fn.mkdir(dir, "p", 448)
 local row = { ID = "fixture", Title = "Inbox fixture", Status = "completed", ActualModel = "small",
   Cwd = vim.env.HOME, Updated = os.time() * 1000, Native = "fixture-native", Transcript = "PRIVATE_SHOW_IN_CHAT" }
-vim.fn.writefile({ vim.json.encode({ row }) }, dir .. "/threads.json")
+local function write_thread(directory, thread)
+  local path = directory .. "/threads.json"
+  vim.fn.writefile({ vim.json.encode({ thread }) }, path)
+  assert(vim.fn.setfperm(path, "rw-------") == 1)
+end
+write_thread(dir, row)
 for _, legacy in ipairs({ "claude", "bedrock" }) do
   local previous = vim.fs.joinpath(root, legacy)
   vim.fn.mkdir(previous, "p", 448)
   local saved = vim.tbl_extend("force", row, { Title = "Previous " .. legacy })
-  vim.fn.writefile({ vim.json.encode({ saved }) }, previous .. "/threads.json")
+  write_thread(previous, saved)
 end
 local function contents(buf)
   return table.concat(api.nvim_buf_get_lines(buf, 0, -1, false), "\n")

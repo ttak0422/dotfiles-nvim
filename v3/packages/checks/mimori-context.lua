@@ -62,6 +62,7 @@ fn.mkdir(root .. "/codex", "p", 448)
 local thread = { ID = "test", Title = "Saved session", Status = "completed", ActualModel = "fixture",
   Cwd = dir, Updated = os.time() * 1000, Native = "test-native", Transcript = "Conversation fixture" }
 fn.writefile({ vim.json.encode({ thread }) }, root .. "/codex/threads.json")
+assert(fn.setfperm(root .. "/codex/threads.json", "rw-------") == 1)
 vim.cmd("KomadoMimori")
 local left = komado.get_state("left")
 expect(function() return text(left.bufnr):find("Context fixture", 1, true) end, "Context summary")

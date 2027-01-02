@@ -59,7 +59,7 @@ in
       binary = "${packages.default}/bin/mimori-goda",
       state_dir = root,
       ${lib.optionalString hasContext "context = context,"}
-      history = (vim.g.mimori or {}).history == true,
+      history = (vim.g.mimori or {}).history ~= false,
       ${if hasPanel then ''panel = dofile("${../support/mimori/panel.lua}"),'' else ''split = "right",''}
     })
   '' + lib.optionalString hasToggle ''

@@ -151,9 +151,15 @@ profiles share a separate selection and sessions in
 `~/.local/state`. An explicit `MIMORI_STATE_DIR` replaces the entire scope
 directory. Keep separate paths for unrelated accounts and environments.
 
-Mimori stores session metadata by default. To save conversation text for
-turns sent from this editor, include `history = true` in `vim.g.mimori` before
-the plugin loads. Saved text can be read by clients sharing the state directory.
+Mimori saves recent conversation text in plaintext by default. Clients
+sharing the state directory can read it. Opening a local Codex session
+without a transcript can recover and save its messages without sending a
+prompt. Set `history = false` in `vim.g.mimori` before the plugin loads to
+disable new saves and recovery. This leaves existing history intact.
+
+Nagi renders Markdown tables and closed `mermaid` and `html` blocks in
+the conversation. The buffer keeps its `mimori` filetype and mappings.
+Pending approvals and questions stay visible as source.
 
 ### Work context
 
@@ -175,7 +181,7 @@ left panel shows the title, review and CI summary while the detail is visible.
 `:MimoriPR` opens the current GitHub PR. `:MimoriIssue` lists issues.
 The context menu also includes Git worktrees, Bitbucket Cloud, Linear,
 Jira Cloud and Confluence Cloud. Configure each service as described
-in the [Mimori context guide](https://github.com/ttak0422/mimori/blob/a7ba703a0446c59350ad389a839ace1346ede1a1/docs/context.md).
+in the [Mimori context guide](https://github.com/ttak0422/mimori/blob/2cc77d1336f2bd2fa5f2420736fe94188aa604cc/docs/context.md).
 GitHub writes require confirmation.
 
 Personal profiles use Track's current vault by default. Opening a Markdown
